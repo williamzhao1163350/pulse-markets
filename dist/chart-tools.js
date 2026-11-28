@@ -1,4 +1,4 @@
-const chartFont = size => size+'px '+getComputedStyle(document.documentElement).getPropertyValue('--desk-font');
+const chartFont = () => '11px '+getComputedStyle(document.documentElement).getPropertyValue('--desk-font');
 const nzDay=new Intl.DateTimeFormat('zh-CN',{timeZone:'Pacific/Auckland',month:'2-digit',day:'2-digit'});
 const nzClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Pacific/Auckland',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function tickSpacing(span,steps){
@@ -31,13 +31,13 @@ function wireCharts(){
  new ResizeObserver(draw).observe($('chart'));
 }
 function drawTime(ctx,ticks,x,right,h){
- ctx.font=chartFont(10);ctx.fillStyle='#aeb6c5';
+ ctx.font=chartFont();ctx.fillStyle=chartInk.text;
  for(const t of ticks){const xx=Math.max(3,Math.min(right-ctx.measureText(t.text).width,x(t.i)-12));ctx.fillText(t.text,xx,h-6)}
 }
 function crossLine(ctx,x1,y1,x2,y2){
- ctx.save();ctx.strokeStyle='#838a99';ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();
+ ctx.save();ctx.strokeStyle=chartInk.cross;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();
 }
-function badge(ctx,text,x,y){ctx.font=chartFont(11);const w=ctx.measureText(text).width+8;ctx.fillStyle='#424859';ctx.fillRect(x,y-8,w,16);ctx.fillStyle='#fff';ctx.fillText(text,x+4,y+4)}
+function badge(ctx,text,x,y){ctx.font=chartFont();const w=ctx.measureText(text).width+8;ctx.fillStyle='#424859';ctx.fillRect(x,y-8,w,16);ctx.fillStyle='#fff';ctx.fillText(text,x+4,y+4)}
 function paneCross(ctx,id,x,right,top,bottom,valueAtY){
  if(hover<0||hover>=rows.length)return;
  crossLine(ctx,x(hover),top,x(hover),bottom);

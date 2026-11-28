@@ -24,7 +24,7 @@ function calcStudy(bars){
     const key='ema'+i,name='EMA'+e.period;colors[key]=e.color;emaByKey[key]=e;
     let mean;series[key]=bars.map((r,j)=>{mean=j?mean+(r[4]-mean)*2/(e.period+1):r[4];return j<bars.length-trendOptions().emaHistory?null:mean});
     const value=series[key].at(-1);addReading(name,Number.isFinite(value)?fmt(value):'—');
-    const span=document.createElement('span');span.style.color=e.color;span.textContent='━ '+name;$('legend').append(span);
+    const span=document.createElement('span');span.className='emaLegend';span.style.setProperty('--ema-color',e.color);span.textContent=name;$('legend').append(span);
   });
   const log=$('latestSignals');
   log.hidden=!st.layers.labels || !trendVisible() || !trendOptions().labels;
@@ -63,7 +63,7 @@ function drawEmaTags(ctx,s,right,w,y,top,bottom,priceY){
  tags.push({yy:priceY,price:true});tags.sort((a,b)=>a.yy-b.yy);
  let last=top-14;for(const t of tags){t.py=Math.max(t.yy,last+15);last=t.py}
  let edge=bottom+2;for(let i=tags.length-1;i>=0;i--){tags[i].py=Math.min(tags[i].py,edge);edge=tags[i].py-15}
- ctx.save();ctx.font=chartFont(10);
+ ctx.save();ctx.font=chartFont();
  for(const t of tags){
   if(t.price)continue;
   const label='EMA'+t.n+' '+t.v.toFixed(t.v<10?2:1);
@@ -84,11 +84,11 @@ function drawLabels(ctx,part,rows,x,y){
   relevant.forEach((p,j)=>{const xx=x(p.i-offset),yy=y(p.value);if(j)ctx.lineTo(xx,yy);else ctx.moveTo(xx,yy)});
   ctx.stroke();const last=relevant.at(-1);
   if(last && swings.end.i>last.i){ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x(last.i-offset),y(last.value));ctx.lineTo(x(swings.end.i-offset),y(swings.end.value));ctx.stroke();ctx.setLineDash([])}
-  ctx.fillStyle='#dfae62';ctx.font=chartFont(10);ctx.textAlign='center';
+  ctx.fillStyle='#dfae62';ctx.font=chartFont();ctx.textAlign='center';
   relevant.forEach((p,j)=>{if(p.i>=offset)ctx.fillText(String(j+1),x(p.i-offset),y(p.value)+(p.peak?-5:12))});
  }
  if(st.layers.labels && trendOptions().labels){
-  ctx.font=chartFont(10);ctx.textAlign='center';let lastX=-Infinity;
+  ctx.font=chartFont();ctx.textAlign='center';let lastX=-Infinity;
   part.forEach((s,i)=>{
    const tag=swings.tags[i+offset]||s.trend.tag||(s.signal===1?'顺势多':s.signal===-1?'顺势空':'');
    if(!tag||x(i)-lastX<48)return;
@@ -113,14 +113,14 @@ function setupComparison(){
   if(!data)return;
   const rows=data[select.value],el=$('compareCanvas'),w=el.clientWidth,h=190,d=devicePixelRatio||1;
   el.width=w*d;el.height=h*d;
-  const ctx=el.getContext('2d');ctx.scale(d,d);ctx.font=chartFont(11);
+  const ctx=el.getContext('2d');ctx.scale(d,d);ctx.font=chartFont();
   const vals=rows.flatMap(p=>p.slice(1).filter(Number.isFinite)),lo=Math.min(...vals)-1,hi=Math.max(...vals)+1;
   const x=i=>45+(w-60)*i/(rows.length-1),y=v=>12+(hi-v)/(hi-lo)*145;
-  for(let i=0;i<5;i++){const v=lo+(hi-lo)*i/4;ctx.fillStyle='#b6becd';ctx.fillText(Math.round(v),2,y(v)+4);ctx.fillStyle='#303644';ctx.fillRect(43,y(v),w-55,1)}
-  ctx.strokeStyle='#c5cbd7';ctx.beginPath();let connected=false;rows.forEach((p,i)=>{if(p[1]===null){connected=false;return}if(connected)ctx.lineTo(x(i),y(p[1]));else ctx.moveTo(x(i),y(p[1]));connected=true});ctx.stroke();
-  ctx.fillStyle='#f6ad66';const sample=rows.filter(p=>p[2]!==null);
+  for(let i=0;i<5;i++){const v=lo+(hi-lo)*i/4;ctx.fillStyle=chartInk.text;ctx.fillText(Math.round(v),2,y(v)+4);ctx.fillStyle=chartInk.grid;ctx.fillRect(43,y(v),w-55,1)}
+  ctx.strokeStyle=chartInk.text;ctx.beginPath();let connected=false;rows.forEach((p,i)=>{if(p[1]===null){connected=false;return}if(connected)ctx.lineTo(x(i),y(p[1]));else ctx.moveTo(x(i),y(p[1]));connected=true});ctx.stroke();
+  ctx.fillStyle=chartInk.reference;const sample=rows.filter(p=>p[2]!==null);
   rows.forEach((p,i)=>{if(p[2]!==null){ctx.beginPath();ctx.arc(x(i),y(p[2]),2,0,2*Math.PI);ctx.fill()}});
-  ctx.fillStyle='#b6becd';ctx.fillText(new Date(rows[0][0]).toISOString().slice(0,10),44,183);
+  ctx.fillStyle=chartInk.text;ctx.fillText(new Date(rows[0][0]).toISOString().slice(0,10),44,183);
   ctx.fillText(new Date(rows.at(-1)[0]).toISOString().slice(0,10),w-83,183);
   const pairs=sample.filter(p=>p[1]!==null),mae=pairs.reduce((sum,p)=>sum+Math.abs(p[2]-p[1]),0)/pairs.length;
   const hourly=select.value.startsWith('1H-');$('hourExample').hidden=!hourly;
@@ -130,6 +130,7 @@ function setupComparison(){
   $('compareInfo').textContent=select.value==='4H'?'11 月 19 日 16:00 UTC 的开高低收与截图一致。红带共 '+sample.length+' 个截图估读点，平均绝对偏差约 '+Math.round(mae)+' USDT。通道和标签按独立规则计算。':'共 '+sample.length+' 个可辨读数，整段平均绝对偏差 '+mae.toFixed(1)+' 个波段刻度。';
  }
  $('compareTV').onclick=async()=>{select.value=st.s==='ETH-USDT-SWAP'&&st.bar==='4H'?'ETH4H-red':st.bar==='1H'?'1H-red':st.bar==='1Dutc'?'1Dutc':'4H';dialog.showModal();try{if(!data)data=await(await fetch('chart-reference.json')).json();paint()}catch{$('compareInfo').textContent='对照数据载入失败，请稍后重试。'}};
+ document.addEventListener('desk-theme-change',()=>{if(dialog.open)paint()});
  select.onchange=paint;$('compareClose').onclick=()=>dialog.close();
  $('spotChart').onclick=()=>{dialog.close();const eth=select.value.startsWith('ETH4H-');st.s=eth?'ETH-USDT-SWAP':'BTC';st.bar=eth?'4H':select.value.split('-')[0];count=st.bar==='1H'?165:st.bar==='4H'?137:154;choose()};
 }

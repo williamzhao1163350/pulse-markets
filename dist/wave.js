@@ -44,15 +44,15 @@ function drawWave(part,width,x,right){
  if(!st.layers.wave || !part.length)return;
  const o=waveStyle(),el=$('wavePlot'),h=el.clientHeight,scale=devicePixelRatio||1;
  el.width=width*scale;el.height=h*scale;
- const ctx=el.getContext('2d');ctx.scale(scale,scale);ctx.font=chartFont(10);
+ const ctx=el.getContext('2d');ctx.scale(scale,scale);ctx.font=chartFont();
  const mid=(h-22)/2,amp=(h-46)/100,wy=v=>mid-Math.max(-50,Math.min(50,v))*amp,step=(right-8)/part.length,offset=signals.length-part.length;
  function line(x1,y1,x2,y2,color){
   ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
  }
- const ticks=timeTicks(rows,spans[st.bar],right-8);for(const t of ticks)line(x(t.i),0,x(t.i),h-22,'#242a35');
+ const ticks=timeTicks(rows,spans[st.bar],right-8);for(const t of ticks)line(x(t.i),0,x(t.i),h-22,chartInk.grid);
  for(const v of [-50,-40,-30,-20,-10,0,10,20,30,40,50].filter(v=>h>=215||v%20===0)){
-  line(8,wy(v),right,wy(v),Math.abs(v)===40?o.limitColor:'#282d39');
-  ctx.fillStyle=o.lineColor;ctx.fillText(String(v),right+6,wy(v)+3);
+  line(8,wy(v),right,wy(v),Math.abs(v)===40?o.limitColor:chartInk.grid);
+  ctx.fillStyle=chartInk.text;ctx.fillText(String(v),right+6,wy(v)+3);
  }
  ctx.save();ctx.beginPath();ctx.rect(8,0,right-8,h);ctx.clip();
  part.forEach((s,i)=>{

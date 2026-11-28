@@ -1,0 +1,15 @@
+@font-face{font-family:DeskEuclid;src:local("Euclid Circular A Regular"),local("Euclid Circular Regular"),local("Euclid Circular A");font-weight:400}
+@font-face{font-family:DeskEuclid;src:local("Euclid Circular A Semibold"),local("Euclid Circular Semibold");font-weight:600}
+:root{color-scheme:dark;--desk-font:DeskEuclid,"Euclid Circular","Euclid Circular A",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;--surface:#131722;--chrome:#101218;--plot:#171b26;--line:#2d323e;--text:#d9dde7;--muted:#a4acbc}
+body,.panel,dialog,#productDialog,#trendDialog{background:var(--surface);color:var(--text)}
+html,body,button,select,input,time,small,.brand,.toolbar button,#filters button,.sidefoot,.chartfoot,#legend,#readings b,.row b,.row em,#latestSignals,#tip,.backtest table,.coin,.heading small{font-family:var(--desk-font);font-variant-numeric:tabular-nums}
+h1,h2,h3,strong,b,.row b,.row strong,.brand,.nav.active,#bars .sel{font-weight:600}
+body,header,.panelhead,.panel,.row,.row:hover,button,select,dialog,.chartfoot,.sidefoot,.tablehead,#trendTabs,#productResults>div,.waveActions,.backtest td,.backtest th{border-color:var(--line)}
+header,.panelhead,.sidefoot,.chartfoot,.row,button,select,input,#trendFields,.productForm input,.inputRow input,#done,#trendTabs button,.waveActions{background:var(--chrome);color:var(--text)}
+#chart,#wavePlot,#plot,#legend,.wavehead,#compareCanvas{background:var(--plot);color:var(--text)}
+.nav,.toolbar button,#filters button,small,.tablehead,.sidefoot,.chartfoot,.heading small,.row small,time,.backtest p,.studyinner p,#trendFields h3,#productInfo,.waveScroll legend,#body label,.brand span{color:var(--muted)}
+.nav.active{color:#e8edf5;border-color:#7292ff}.connection,#latestSignals,#tip,.row.sel,.toolbar button.sel,#filters button.sel,#trendTabs .sel{background:#272e3d;color:#dbe5fa}.row.sel{box-shadow:inset 3px 0 #6f91ed}
+button:hover,.row:hover,select:hover,#productResults button:hover{background:#303747;color:#fff;border-color:#535e75}
+input[type=number],input[type=color],input[type=search]{color:var(--text);border-color:#434a5b;background:#1c202b}
+.wavehead,.waveScroll fieldset,.backtest details,#body label,.panelhead,#trendFields .inputRow{border-color:var(--line)}
+a,.backtest a,.backtest summary,#hourExample summary{color:#93b4ff}.up{color:#77b9ab}.down{color:#ee8586}#trendOk,#waveApply,#done{background:#d5dbe7;color:#161b27}.logo{background:#30394c;color:#e2e8f7}.coin{filter:brightness(1.3)}

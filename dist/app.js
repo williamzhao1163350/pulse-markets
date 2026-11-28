@@ -45,19 +45,34 @@ function addReading(label,value){
   $('readings').append(cell);
 }
 function render(){let a=active(),p=catalog.get(st.s);$('chartName').textContent=p.base+' / '+p.quote+' · '+period[st.bar]+' · OKX '+productLabel(p);let live=Date.now()-(fresh[key()]||0)<65000;$('status').textContent=live?'OKX 行情已连接':'历史快照 · 等待更新';$('source').textContent='OKX · '+(live?'已同步 ':'快照 ')+(a.length?date(a.at(-1)[0])+' 开盘':'暂无数据');$('barlabel').textContent=st.s+' / '+period[st.bar];controls();list();indicators();calcStudy(a);draw()}
-function draw(){let el=$('chart'),w=el.clientWidth,h=el.clientHeight;if(!w)return;let d=devicePixelRatio||1;el.width=w*d;el.height=h*d;let ctx=el.getContext('2d');ctx.scale(d,d);let a=active();rows=a.slice(-count);if(!rows.length){const wave=$('wavePlot');wave.getContext('2d').clearRect(0,0,wave.width,wave.height);$('tip').hidden=true;ctx.font=chartFont();ctx.fillStyle=chartInk.text;ctx.fillText('等待 OKX 行情',18,30);return}let right=w-gutter(w),x0=8,top=14,bottom=h-29,step=(right-x0)/rows.length,x=i=>x0+(i+.5)*step;
-let part=signals.slice(-rows.length);let channels=st.layers.channel&&trendVisible()?part.filter((s,i)=>s.ready&&i>=part.length-trendOptions().channelHistory&&trendOptions().bands[s.env<0?'bear':s.env>0?'bull':'neutral'].enabled).flatMap(s=>[s.hi,s.lo]):[];let ext=Object.values(series).flatMap(v=>v.slice(-rows.length).flat().filter(Number.isFinite)),lo=Math.min(...rows.map(v=>v[3]),...ext,...channels),hi=Math.max(...rows.map(v=>v[2]),...ext,...channels),pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;let y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
+function draw(){let el=$('chart'),w=el.clientWidth,h=el.clientHeight;if(!w)return;let d=devicePixelRatio||1;el.width=w*d;el.height=h*d;let ctx=el.getContext('2d');ctx.scale(d,d);let a=active();rows=a.slice(-count);if(!rows.length){const wave=$('wavePlot');wave.getContext('2d').clearRect(0,0,wave.width,wave.height);$('tip').hidden=true;ctx.font=chartFont();ctx.fillStyle=chartInk.text;ctx.fillText('等待 OKX 行情',18,30);return}ctx.font=chartFont();
+const tags=emaPriceTags(),x0=8,top=14,bottom=h-29;
+const lastBar=rows.at(-1),ticker=tick[st.s],market=ticker?.[2]&&Number.isFinite(ticker[0])?ticker[0]:lastBar[4];
+let part=signals.slice(-rows.length);let channels=st.layers.channel&&trendVisible()?part.filter((s,i)=>s.ready&&i>=part.length-trendOptions().channelHistory&&trendOptions().bands[s.env<0?'bear':s.env>0?'bull':'neutral'].enabled).flatMap(s=>[s.hi,s.lo]):[];let ext=Object.values(series).flatMap(v=>v.slice(-rows.length).flat().filter(Number.isFinite)),lo=Math.min(market,...rows.map(v=>v[3]),...ext,...channels),hi=Math.max(market,...rows.map(v=>v[2]),...ext,...channels),pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;let y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
+const axisWidth=Math.ceil(Math.max(...[lo,hi,market].map(v=>ctx.measureText(fmt(v)).width)))+12;
+const right=w-axisWidth;
+const tagWidth=tags.length?Math.min(Math.ceil(Math.max(...tags.map(t=>ctx.measureText(t.text).width)))+25,Math.max(0,(right-x0)*.45)):0;
+candleRight=right-tagWidth;
+const step=(candleRight-x0)/rows.length,x=i=>x0+(i+.5)*step;
 function path(points,c,dash=[]){ctx.beginPath();ctx.strokeStyle=c;ctx.setLineDash(dash);points.forEach(([xx,yy],i)=>i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy));ctx.stroke();ctx.setLineDash([])}
 ctx.font=chartFont();ctx.fillStyle=chartInk.text;
 const spacing=tickSpacing(hi-lo,Math.max(4,(bottom-top)/38));
 for(let k=Math.ceil(lo/spacing);k<=Math.floor(hi/spacing);k++){let val=k*spacing,yy=y(val);path([[x0,yy],[right,yy]],chartInk.grid);ctx.fillText(fmt(val),right+5,yy+3)}
-const ticks=timeTicks(rows,spans[st.bar],right-x0);for(const t of ticks)path([[x(t.i),top],[x(t.i),bottom]],chartInk.grid);
+const ticks=timeTicks(rows,spans[st.bar],candleRight-x0);for(const t of ticks)path([[x(t.i),top],[x(t.i),bottom]],chartInk.grid);
 drawChannel(ctx,part,x,y,step);rows.forEach((r,i)=>{let xx=x(i),col=r[4]>=r[1]?'#469783':'#d45149',bw=Math.max(1,step*.65);const event=st.layers.wave?visibleDivs(part[i])[0]:null;
 if(event)col=event.side==='bear'?waveStyle().bearCandle:waveStyle().bullCandle;
 if(st.type==='candle'){path([[xx,y(r[2])],[xx,y(r[3])]],col);ctx.fillStyle=col;ctx.fillRect(xx-bw/2,Math.min(y(r[1]),y(r[4])),bw,Math.max(1,Math.abs(y(r[4])-y(r[1]))))}});
 if(st.type==='line')path(rows.map((v,i)=>[x(i),y(v[4])]),'#27866b');for(let [k,all] of Object.entries(series)){let sub=all.slice(-rows.length);ctx.lineWidth=emaByKey[k]?.width||1;for(let j=0;j<(k==='BOLL'?3:1);j++)path(sub.flatMap((v,i)=>v==null?[]:[[x(i),y(Array.isArray(v)?v[j]:v)]]),colors[k])}
-ctx.lineWidth=1;drawLabels(ctx,part,rows,x,y);drawWave(part,w,x,right);let last=rows.at(-1)[4],yy=y(last);path([[x0,yy],[right,yy]],'#4a9a84',[3,4]);ctx.fillStyle='#2f836b';ctx.fillRect(right,yy-8,65,16);ctx.fillStyle='white';ctx.fillText(fmt(last),right+3,yy+3);drawEmaTags(ctx,part.at(-1),right,w,y,top,bottom,yy);if(!st.layers.wave)drawTime(ctx,ticks,x,right,h);
+ctx.lineWidth=1;drawLabels(ctx,part,rows,x,y);drawWave(part,w,x,right,step,ticks);
+const yy=y(market),priceColor=market>=lastBar[1]?'#287663':'#ae423e';
+path([[x0,yy],[right,yy]],priceColor,[3,4]);
+path([[right,0],[right,h]],chartInk.grid);
+drawEmaTags(ctx,tags,candleRight,right,y,top,bottom);
+if(!st.layers.wave)drawTime(ctx,ticks,x,candleRight,h);
 paneCross(ctx,'chart',x,right,top,bottom,yy=>fmt(lo+(bottom-yy)/(bottom-top)*(hi-lo)));
+// The market badge owns the final canvas layer, including when the crosshair meets it.
+ctx.fillStyle=priceColor;ctx.fillRect(right,yy-9,axisWidth,18);
+ctx.fillStyle='#fff';ctx.fillText(fmt(market),right+5,yy+4,axisWidth-9);
 if(hover>=0&&hover<rows.length){let r=rows[hover];$('tip').textContent=date(r[0])+' NZ　开 '+fmt(r[1])+'　高 '+fmt(r[2])+'　低 '+fmt(r[3])+'　收 '+fmt(r[4])+'　波段 '+part[hover].wave.toFixed(1);$('tip').hidden=false}else $('tip').hidden=true}
 async function api(endpoint){let r=await fetch('https://www.okx.com/api/v5/market/'+endpoint,{signal:AbortSignal.timeout(10000),cache:'no-store'}),j=await r.json();if(j.code!=='0'||!j.data?.length)throw Error('行情不可用');return j.data}
 const loadingHistory=new Set();

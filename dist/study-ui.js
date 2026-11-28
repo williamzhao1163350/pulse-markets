@@ -41,7 +41,6 @@ function calcStudy(bars){
   const latest=signals.findLast((s,i)=>s.ready && (bars[i][6]===1 || (bars[i][6]===undefined && bars[i][0]+spans[st.bar]<=Date.now())));
   $('studyState').textContent=latest?'最近收盘 · '+({'1':'绿色偏多','0':'灰色震荡','-1':'红色偏空'})[latest.env]+' · 波段 '+latest.wave.toFixed(1):'等待足够的历史 K 线';
 }
-function gutter(w){return w<500?88:112}
 function drawChannel(ctx,part,x,y,step){
  if(!st.layers.channel || !trendVisible())return;
  const {bear,bull,neutral}=trendOptions().bands;
@@ -57,20 +56,34 @@ function drawChannel(ctx,part,x,y,step){
   }
  }
 }
-function drawEmaTags(ctx,s,right,w,y,top,bottom,priceY){
- if(!s || !st.layers.ema || !trendVisible() || !trendOptions().showEmaTags)return;
- const tags=Object.entries(emaByKey).map(([k,e])=>{const v=series[k].at(-1);return {v,n:e.period,color:e.label,yy:y(v)}});
- tags.push({yy:priceY,price:true});tags.sort((a,b)=>a.yy-b.yy);
- let last=top-14;for(const t of tags){t.py=Math.max(t.yy,last+15);last=t.py}
- let edge=bottom+2;for(let i=tags.length-1;i>=0;i--){tags[i].py=Math.min(tags[i].py,edge);edge=tags[i].py-15}
- ctx.save();ctx.font=chartFont();
- for(const t of tags){
-  if(t.price)continue;
-  const label='EMA'+t.n+' '+t.v.toFixed(t.v<10?2:1);
-  ctx.fillStyle=t.color;ctx.fillRect(right+2,t.py-6,Math.min(w-right-3,ctx.measureText(label).width+6),13);
-  ctx.fillStyle='#fff';ctx.fillText(label,right+5,t.py+4,w-right-8);
+function emaPriceTags(){
+ if(!st.layers.ema || !trendVisible() || !trendOptions().showEmaTags)return [];
+ const tags=[];
+ for(const [key,option] of Object.entries(emaByKey)){
+  const value=series[key].at(-1);
+  if(Number.isFinite(value))tags.push({value,color:option.label,text:'EMA'+option.period+': '+fmt(value)});
  }
- ctx.restore();
+ return tags;
+}
+function drawEmaTags(ctx,tags,dataRight,axis,y,top,bottom){
+ if(!tags.length)return;
+ // Keep the pointer at the true EMA height when nearby labels need to stack.
+ const left=dataRight+5,end=axis-5,spacing=18;
+ const sorted=tags.map(t=>({...t,anchor:y(t.value)})).sort((a,b)=>a.anchor-b.anchor);
+ let lowerBound=top+7;
+ for(const t of sorted){t.center=Math.max(lowerBound,t.anchor);lowerBound=t.center+spacing}
+ let upperBound=bottom-7;
+ for(const t of sorted.reverse()){
+  t.center=Math.min(upperBound,t.center);upperBound=t.center-spacing;
+  const cy=t.center,body=left+8;
+  ctx.fillStyle=t.color;
+  ctx.beginPath();ctx.moveTo(left,cy);ctx.lineTo(body,cy-7);ctx.lineTo(end,cy-7);
+  ctx.lineTo(end,cy+7);ctx.lineTo(body,cy+7);ctx.closePath();ctx.fill();
+  if(Math.abs(t.anchor-cy)>1){
+   ctx.strokeStyle=t.color;ctx.beginPath();ctx.moveTo(dataRight,t.anchor);ctx.lineTo(left,cy);ctx.stroke();
+  }
+  ctx.fillStyle='#fff';ctx.fillText(t.text,body+3,cy+4,end-body-6);
+ }
 }
 function drawLabels(ctx,part,rows,x,y){
  if(!trendVisible())return;

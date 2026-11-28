@@ -40,16 +40,16 @@ function setupWaveDialog(){
 }
 function waveStyle(){return waveDraft||st.waveStyle}
 function visibleDivs(s){return s.events.filter(e=>waveStyle()[e.side])}
-function drawWave(part,width,x,right){
+function drawWave(part,width,x,right,step,ticks){
  if(!st.layers.wave || !part.length)return;
  const o=waveStyle(),el=$('wavePlot'),h=el.clientHeight,scale=devicePixelRatio||1;
  el.width=width*scale;el.height=h*scale;
  const ctx=el.getContext('2d');ctx.scale(scale,scale);ctx.font=chartFont();
- const mid=(h-22)/2,amp=(h-46)/100,wy=v=>mid-Math.max(-50,Math.min(50,v))*amp,step=(right-8)/part.length,offset=signals.length-part.length;
+ const mid=(h-22)/2,amp=(h-46)/100,wy=v=>mid-Math.max(-50,Math.min(50,v))*amp,offset=signals.length-part.length;
  function line(x1,y1,x2,y2,color){
   ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
  }
- const ticks=timeTicks(rows,spans[st.bar],right-8);for(const t of ticks)line(x(t.i),0,x(t.i),h-22,chartInk.grid);
+ for(const t of ticks)line(x(t.i),0,x(t.i),h-22,chartInk.grid);
  for(const v of [-50,-40,-30,-20,-10,0,10,20,30,40,50].filter(v=>h>=215||v%20===0)){
   line(8,wy(v),right,wy(v),Math.abs(v)===40?o.limitColor:chartInk.grid);
   ctx.fillStyle=chartInk.text;ctx.fillText(String(v),right+6,wy(v)+3);
@@ -84,6 +84,6 @@ function drawWave(part,width,x,right){
   }
  }));
  ctx.restore();
- drawTime(ctx,ticks,x,right,h);paneCross(ctx,'wavePlot',x,right,0,h-22,yy=>((mid-yy)/amp).toFixed(1));
+ drawTime(ctx,ticks,x,candleRight,h);paneCross(ctx,'wavePlot',x,right,0,h-22,yy=>((mid-yy)/amp).toFixed(1));
  if(hover>=0&&hover<rows.length){const text=date(rows[hover][0])+' NZ';badge(ctx,text,Math.max(1,Math.min(right-text.length*7-10,x(hover)-42)),h-10)}
 }

@@ -18,6 +18,7 @@ function timeTicks(rows,span,width){
   prev=bucket;
  }return result;
 }
+let candleRight=0;
 const pointer={pane:'',y:0};
 function wireCharts(){
  const zoom=by=>{count=Math.max(12,Math.min(Math.max(20,Math.min(900,active().length)),Math.round(count*by)));hover=-1;draw()};
@@ -25,7 +26,7 @@ function wireCharts(){
  for(const id of ['chart','wavePlot']){
   const el=$(id);el.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.15:.86)};
   el.onpointermove=e=>{const box=el.getBoundingClientRect(),px=e.clientX-box.left;pointer.pane=id;pointer.y=e.clientY-box.top;
-   hover=Math.floor((px-8)/(box.width-gutter(box.width)-8)*rows.length);draw()};
+   hover=Math.floor((px-8)/(candleRight-8)*rows.length);draw()};
   el.onpointerleave=()=>{hover=-1;pointer.pane='';draw()};
  }
  new ResizeObserver(draw).observe($('chart'));

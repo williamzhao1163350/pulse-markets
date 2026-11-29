@@ -60,3 +60,33 @@ for (const time of bottomTimes) assert.equal(mirroredTags[indices.get(time)], 'æ
 
 console.log(targets.length + ' closed bars: MAE ' + baseline.toFixed(2) + ' -> ' + calibrated.toFixed(2));
 console.log('Forming bar: ' + studies.at(-1).wave.toFixed(2) + '. Both reference bottoms matched.');
+
+// All bars in the annotated window are accounted for. A null target means
+// that no colored block was present. Heights refer to the clipped display.
+const lastCapture = reference.btcSpot4hCircledBar;
+assert.equal(lastCapture[0], bars.at(-1)[0]);
+const circledBars = [...bars.slice(0, -1), lastCapture];
+const circledStudies = filters(circledBars, profile);
+assert.equal(Math.round(circledStudies.at(-1).wave), -35);
+assert.deepEqual(circledStudies.slice(0, -1), studies.slice(0, -1));
+const runs = [];
+let totalHeightError = 0, coloredCount = 0;
+for (const [time, , target] of reference['4H-circled-wave']) {
+  const i = indices.get(time);
+  const raw = circledStudies[i].wave;
+  const side = Math.abs(raw) >= 40 ? Math.sign(raw) : 0;
+  assert.equal(side, Math.sign(target ?? 0), new Date(time).toISOString());
+  if (!side) continue;
+  assert(Math.abs(raw) < 60, 'Expected first-level red or green');
+  const heightError = Math.abs(Math.max(-50, Math.min(50, raw)) - target);
+  assert(heightError < 2.5, 'Block height ' + new Date(time).toISOString());
+  totalHeightError += heightError;
+  coloredCount++;
+  const last = runs.at(-1);
+  if (last && last.end === i - 1 && last.side === side) {
+    last.end = i;
+    last.count++;
+  } else runs.push({ side, end: i, count: 1 });
+}
+assert.deepEqual(runs.map(r => r.side * r.count), [1, -5, 2, -4]);
+console.log('Circled runs +1/-5/+2/-4; mean block height error ' + (totalHeightError / coloredCount).toFixed(2));

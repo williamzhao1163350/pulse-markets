@@ -1,13 +1,51 @@
-const btcSpotFourHour={waveSource:"hl2",closeMomentumBars:10,closeMomentumWeight:.25,waveGainAlpha:2/7.5,waveScale:81,waveSmoothing:.4,exhaustionTags:true};
+const btcSpotFourHour={spotRangeMomentum:true,exhaustionTags:true};
 const ethPerpFourHour={halfBand:.22};
 const btcSpotOneHour={trail:3,halfBand:.2,box:1.5,waveSource:"hlc3",waveScale:96,waveSmoothing:.30};
 const btcPerpFourHour={bottomVolumeMultiple:2.5,waveScale:93,waveSmoothing:.4,rangeBreakBufferATR:.28,rangeEdge:.27,rangeRejection:true,waveRange:{min:-50,max:60},divergencePivot:1,divergenceLevel:30,divergenceEqualTolerance:.002,divergenceGrade:1};
+// BTC spot 4H uses only trailing bars. Open and midpoint separate movement
+// already present at the open from the range discovered during the candle.
+function btcSpotWaveSeries(bars) {
+  const midpoint = bars.map(([, , high, low]) => (high + low) / 2);
+  const slow = [], medium = [], openEfficiency = [];
+  const ratio = (move, range) => range > 0 ? move / range : 0;
+
+  function windowStats(i, length) {
+    const start = Math.max(0, i - length + 1);
+    let high = -Infinity, low = Infinity, ranges = 0, travel = 0;
+    for (let j = start; j <= i; j++) {
+      high = Math.max(high, bars[j][2]);
+      low = Math.min(low, bars[j][3]);
+      ranges += bars[j][2] - bars[j][3];
+      if (j > 0) travel += Math.abs(bars[j][1] - bars[j - 1][1]);
+    }
+    return { span: high - low, ranges, travel, anchor: Math.max(0, i - length) };
+  }
+
+  return bars.map((bar, i) => {
+    const mid = midpoint[i], open = bar[1];
+    const short = windowStats(i, 5), long = windowStats(i, 15);
+    const cycle = windowStats(i, 9), path = windowStats(i, 7);
+    slow.push(ratio(mid - midpoint[long.anchor], long.span));
+    medium.push(ratio(mid - midpoint[cycle.anchor], cycle.ranges));
+    openEfficiency.push(ratio(open - bars[path.anchor][1], path.travel));
+    const recent = openEfficiency.slice(-6);
+    const averageEfficiency = recent.reduce((sum, v) => sum + v, 0) / recent.length;
+    const prior = Math.max(0, i - 1);
+    return 8.25 * (slow[i] + slow[prior])
+      + ratio(9.31 * (mid - midpoint[short.anchor]) + 5.35 * (open - midpoint[short.anchor]), short.span)
+      + 30.16 * (medium[i] + medium[prior])
+      + 20.35 * ratio(open - midpoint[cycle.anchor], cycle.ranges)
+      + 26.28 * averageEfficiency;
+  });
+}
+
 // Inputs are chronological [timestamp, open, high, low, close, volume, confirmed].
 function pulseFilters(bars,profile={}) {
   const stepTrend=typeof trendStep==="function"?trendStep:require("./trend.js").trendStep;
   const lengths = [21, 55, 100, 200];
   const means = [], result = [];
   let atr = 0, gain = 0, loss = 0, slowWave = 0, stage=0,vol60=0,compressed=false,lastTop, lastBottom;
+  const spotWave = profile.spotRangeMomentum ? btcSpotWaveSeries(bars) : null;
   let previousWaveSource;
   for (let i = 0; i < bars.length; i++) {
     const [, , high, low, close] = bars[i];
@@ -24,15 +62,7 @@ function pulseFilters(bars,profile={}) {
     const waveSmoothing=profile.waveSmoothing??1/3;
     stage+=(momentum-stage)*waveSmoothing;
     slowWave+=(stage-slowWave)*waveSmoothing;
-    let wave=slowWave;
-    if(profile.closeMomentumBars){
-      // Net change relative to the full distance travelled over trailing closes.
-      const first=Math.max(0,i-profile.closeMomentumBars);
-      let distance=0;
-      for(let j=first+1;j<=i;j++)distance+=Math.abs(bars[j][4]-bars[j-1][4]);
-      const fastWave=distance?profile.waveScale*(close-bars[first][4])/distance:0;
-      wave+=profile.closeMomentumWeight*(fastWave-slowWave);
-    }
+    const wave = spotWave ? spotWave[i] : slowWave;
     lengths.forEach((length,j) => {
       means[j] = i ? means[j]+(close-means[j])*2/(length+1) : close;
     });

@@ -12,15 +12,15 @@ const indices = new Map(bars.map(([time], i) => [time, i]));
 const studies = filters(bars, profile);
 const tags = swingSeries(bars, studies, profile).tags;
 
-function error(series) {
+function error(series, samples=targets) {
   let total = 0;
-  for (const [time, , target] of targets) {
+  for (const [time, , target] of samples) {
     const index = indices.get(time);
     assert.equal(bars[index][6], 1);
     const plotted = Math.max(-50, Math.min(50, series[index].wave));
     total += Math.abs(plotted - target);
   }
-  return total / targets.length;
+  return total / samples.length;
 }
 
 const baseline = error(filters(bars));
@@ -28,6 +28,17 @@ const calibrated = error(studies);
 assert(calibrated < baseline && calibrated < 5);
 assert.equal(bars.at(-1)[6], 0);
 assert.equal(Math.round(studies.at(-1).wave), -27);
+
+// The two screenshots are updates of the same candle, not consecutive bars.
+const later = reference.btcSpot4hLateBar;
+assert.equal(later[0], bars.at(-1)[0]);
+assert.equal(later[6], 0);
+const lateStudies = filters([...bars.slice(0,-1), later], profile);
+assert.equal(Math.round(lateStudies.at(-1).wave), -35);
+assert.deepEqual(lateStudies.slice(0,-1), studies.slice(0,-1));
+const laterError = error(lateStudies, reference['4H-late-wave']);
+assert(laterError < 4.64 && calibrated < 4.64);
+console.log('Later screenshot: ' + lateStudies.at(-1).wave.toFixed(2) + ', closed MAE ' + laterError.toFixed(2));
 
 const first = targets[0][0];
 const marked = tags.flatMap((tag, i) => tag && bars[i][0] >= first ? [[bars[i][0], tag]] : []);

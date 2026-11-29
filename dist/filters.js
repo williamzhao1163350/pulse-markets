@@ -1,4 +1,4 @@
-const btcSpotFourHour={waveMidWeight:.9,waveGainAlpha:2/7.5,waveScale:80,waveSmoothing:.4,exhaustionTags:true};
+const btcSpotFourHour={waveSource:"hl2",closeMomentumBars:10,closeMomentumWeight:.25,waveGainAlpha:2/7.5,waveScale:81,waveSmoothing:.4,exhaustionTags:true};
 const ethPerpFourHour={halfBand:.22};
 const btcSpotOneHour={trail:3,halfBand:.2,box:1.5,waveSource:"hlc3",waveScale:96,waveSmoothing:.30};
 const btcPerpFourHour={bottomVolumeMultiple:2.5,waveScale:93,waveSmoothing:.4,rangeBreakBufferATR:.28,rangeEdge:.27,rangeRejection:true,waveRange:{min:-50,max:60},divergencePivot:1,divergenceLevel:30,divergenceEqualTolerance:.002,divergenceGrade:1};
@@ -7,12 +7,12 @@ function pulseFilters(bars,profile={}) {
   const stepTrend=typeof trendStep==="function"?trendStep:require("./trend.js").trendStep;
   const lengths = [21, 55, 100, 200];
   const means = [], result = [];
-  let atr = 0, gain = 0, loss = 0, wave = 0, stage=0,vol60=0,compressed=false,lastTop, lastBottom;
+  let atr = 0, gain = 0, loss = 0, slowWave = 0, stage=0,vol60=0,compressed=false,lastTop, lastBottom;
   let previousWaveSource;
   for (let i = 0; i < bars.length; i++) {
     const [, , high, low, close] = bars[i];
     const previous = i ? bars[i-1][4] : close;
-    const source = profile.waveMidWeight !== undefined ? close + profile.waveMidWeight*((high+low)/2-close) : profile.waveSource === "hlc3" ? (high + low + close) / 3 : close;
+    const source = profile.waveSource === "hl2" ? (high+low)/2 : profile.waveSource === "hlc3" ? (high + low + close) / 3 : close;
     const diff = source - (previousWaveSource ?? source);
     previousWaveSource = source;
     const tr = Math.max(high-low, high-previous, previous-low);
@@ -22,7 +22,17 @@ function pulseFilters(bars,profile={}) {
     loss+=(Math.max(0,-diff)-loss)*gainAlpha;
     const momentum = gain+loss ? (profile.waveScale??84)*(gain-loss)/(gain+loss) : 0;
     const waveSmoothing=profile.waveSmoothing??1/3;
-    stage+=(momentum-stage)*waveSmoothing;wave+=(stage-wave)*waveSmoothing;
+    stage+=(momentum-stage)*waveSmoothing;
+    slowWave+=(stage-slowWave)*waveSmoothing;
+    let wave=slowWave;
+    if(profile.closeMomentumBars){
+      // Net change relative to the full distance travelled over trailing closes.
+      const first=Math.max(0,i-profile.closeMomentumBars);
+      let distance=0;
+      for(let j=first+1;j<=i;j++)distance+=Math.abs(bars[j][4]-bars[j-1][4]);
+      const fastWave=distance?profile.waveScale*(close-bars[first][4])/distance:0;
+      wave+=profile.closeMomentumWeight*(fastWave-slowWave);
+    }
     lengths.forEach((length,j) => {
       means[j] = i ? means[j]+(close-means[j])*2/(length+1) : close;
     });

@@ -25,9 +25,9 @@ function trendStep(bars,i,atr,previous,midEMA,slowEMA,profile={}){
  if(i>20 && previous){
   const p=bars[i-1];
   if(env===0){
-   const edge=(cap-floor)*.23;
-   if(h>=cap-edge && c<p[4] && c<bars[i][1])tag='区间回落';
-   else if(l<=floor+edge && c>p[4] && c>bars[i][1])tag='区间反弹';
+   const edge=(cap-floor)*(profile.rangeEdge??.23),upper=cap-edge,lower=floor+edge;
+   if(h>=upper && (profile.rangeRejection?c<upper:c<p[4] && c<bars[i][1]))tag='区间回落';
+   else if(l<=lower && (profile.rangeRejection?c>lower:c>p[4] && c>bars[i][1]))tag='区间反弹';
   }else if(env<0 && c>p[2] && c>bars[i][1])tag='反弹';
   else if(env>0 && c<p[3] && c<bars[i][1])tag='回调';
  }

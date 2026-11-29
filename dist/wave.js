@@ -40,19 +40,21 @@ function setupWaveDialog(){
 }
 function waveStyle(){return waveDraft||st.waveStyle}
 function visibleDivs(s){return s.events.filter(e=>waveStyle()[e.side])}
-function drawWave(part,width,x,right,step,ticks){
+function drawWave(part,width,x,right,step,ticks,range){
  if(!st.layers.wave || !part.length)return;
  const o=waveStyle(),el=$('wavePlot'),h=el.clientHeight,scale=devicePixelRatio||1;
  el.width=width*scale;el.height=h*scale;
  const ctx=el.getContext('2d');ctx.scale(scale,scale);ctx.font=chartFont();
- const mid=(h-22)/2,amp=(h-46)/100,wy=v=>mid-Math.max(-50,Math.min(50,v))*amp,offset=signals.length-part.length;
+ const min=range?.min??-50,max=range?.max??50,amp=(h-46)/(max-min),mid=12+max*amp;
+ const wy=v=>mid-Math.max(-50,Math.min(50,v))*amp,offset=signals.length-part.length;
  function line(x1,y1,x2,y2,color){
   ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
  }
  for(const t of ticks)line(x(t.i),0,x(t.i),h-22,chartInk.grid);
- for(const v of [-50,-40,-30,-20,-10,0,10,20,30,40,50].filter(v=>h>=215||v%20===0)){
-  line(8,wy(v),right,wy(v),Math.abs(v)===40?o.limitColor:chartInk.grid);
-  ctx.fillStyle=chartInk.text;ctx.fillText(String(v),right+6,wy(v)+3);
+ for(let v=min;v<=max;v+=10){
+  const y=mid-v*amp;
+  line(8,y,right,y,Math.abs(v)===40?o.limitColor:chartInk.grid);
+  ctx.fillStyle=chartInk.text;ctx.fillText(String(v),right+6,y+3);
  }
  ctx.save();ctx.beginPath();ctx.rect(8,0,right-8,h);ctx.clip();
  part.forEach((s,i)=>{
@@ -78,8 +80,10 @@ function drawWave(part,width,x,right,step,ticks){
   const bear=e.side==='bear',color=bear?o.bearColor:o.bullColor;
   if(o.lines)line(x(e.from-offset),wy(e.startWave),x(e.to-offset),wy(e.endWave),color);
   if(o.text){
+   const pivotIndex=e.to-offset;
+   if(pivotIndex<0||pivotIndex>=part.length)return;
    const tag=(bear?'空':'多')+(e.grade||''),w=ctx.measureText(tag).width+8;
-   const left=Math.max(8,Math.min(right-w,x(i)-w/2)),y=Math.max(1,Math.min(h-16,wy(s.wave)+(bear?-16:3)));
+   const left=Math.max(8,Math.min(right-w,x(pivotIndex)-w/2)),y=Math.max(1,Math.min(h-16,wy(e.endWave)+(bear?-16:3)));
    ctx.fillStyle=color;ctx.fillRect(left,y,w,15);ctx.fillStyle='#182d28';ctx.fillText(tag,left+4,y+11);
   }
  }));

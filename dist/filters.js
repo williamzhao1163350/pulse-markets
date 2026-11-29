@@ -1,4 +1,6 @@
 const ethPerpFourHour={halfBand:.22};
+const btcSpotOneHour={trail:3,halfBand:.2,box:1.5};
+const btcPerpFourHour={waveScale:93,waveSmoothing:.4,rangeEdge:.27,rangeRejection:true,waveRange:{min:-50,max:60},divergencePivot:1,divergenceLevel:30,divergenceEqualTolerance:.002,divergenceGrade:1};
 // Inputs are chronological [timestamp, open, high, low, close, volume, confirmed].
 function pulseFilters(bars,profile={}) {
   const stepTrend=typeof trendStep==="function"?trendStep:require("./trend.js").trendStep;
@@ -13,8 +15,9 @@ function pulseFilters(bars,profile={}) {
     atr = i ? (13*atr+tr)/14 : tr;
     gain+=(Math.max(0,diff)-gain)/3;
     loss+=(Math.max(0,-diff)-loss)/3;
-    const momentum = gain+loss ? 84*(gain-loss)/(gain+loss) : 0;
-    stage+=(momentum-stage)/3;wave+=(stage-wave)/3;
+    const momentum = gain+loss ? (profile.waveScale??84)*(gain-loss)/(gain+loss) : 0;
+    const waveSmoothing=profile.waveSmoothing??1/3;
+    stage+=(momentum-stage)*waveSmoothing;wave+=(stage-wave)*waveSmoothing;
     lengths.forEach((length,j) => {
       means[j] = i ? means[j]+(close-means[j])*2/(length+1) : close;
     });
@@ -25,7 +28,7 @@ function pulseFilters(bars,profile={}) {
     const events=[];
     function record(side,last,p){
       const delta=Math.abs(result[p].wave-last.wave);
-      const grade=delta>=30?3:delta>=20?2:delta>=10?1:0;
+      const grade=profile.divergenceGrade??(delta>=30?3:delta>=20?2:delta>=10?1:0);
       events.push({side,from:last.index,to:p,startWave:last.wave,endWave:result[p].wave,grade});
     }
     if (i>=199) {
@@ -33,15 +36,18 @@ function pulseFilters(bars,profile={}) {
       if (bars[i][6]!==0) {
         if (env===1 && low<=fast && close>fast && close>previous && wave>prev.wave) signal=1;
         if (env===-1 && high>=fast && close<fast && close<previous && wave<prev.wave) signal=-1;
-        const p=i-3, neighbors=bars.slice(i-6,i+1).filter((_,j)=>j!==3);
+        const pivot=profile.divergencePivot??3,p=i-pivot,neighbors=bars.slice(i-2*pivot,i+1).filter((_,j)=>j!==pivot);
         top=neighbors.every(r=>bars[p][2]>r[2]);
         bottom=neighbors.every(r=>bars[p][3]<r[3]);
-        if(top) {
-          if(lastTop && bars[p][2]>lastTop.price && result[p].wave<lastTop.wave) {divergence='顶背离';record('bear',lastTop,p)}
+        const pivotWave=result[p].wave,level=profile.divergenceLevel,tolerance=profile.divergenceEqualTolerance;
+        if(top && (level===undefined || pivotWave>=level)) {
+          const higherHigh=lastTop&&(tolerance===undefined?bars[p][2]>lastTop.price:bars[p][2]>=lastTop.price*(1-tolerance));
+          if(higherHigh && pivotWave<lastTop.wave) {divergence='顶背离';record('bear',lastTop,p)}
           lastTop={index:p,price:bars[p][2],wave:result[p].wave};
         }
-        if(bottom) {
-          if(lastBottom && bars[p][3]<lastBottom.price && result[p].wave>lastBottom.wave) {divergence+='底背离';record('bull',lastBottom,p)}
+        if(bottom && (level===undefined || pivotWave<=-level)) {
+          const lowerLow=lastBottom&&(tolerance===undefined?bars[p][3]<lastBottom.price:bars[p][3]<=lastBottom.price*(1+tolerance));
+          if(lowerLow && pivotWave>lastBottom.wave) {divergence+='底背离';record('bull',lastBottom,p)}
           lastBottom={index:p,price:bars[p][3],wave:result[p].wave};
         }
       }
@@ -60,4 +66,8 @@ function pulseFilters(bars,profile={}) {
 }
 if(typeof module!=='undefined')module.exports=pulseFilters;
 
-if(typeof module!=='undefined')module.exports.ethPerpFourHour=ethPerpFourHour;
+if(typeof module!=='undefined'){
+  module.exports.ethPerpFourHour=ethPerpFourHour;
+  module.exports.btcSpotOneHour=btcSpotOneHour;
+  module.exports.btcPerpFourHour=btcPerpFourHour;
+}

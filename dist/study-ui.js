@@ -2,6 +2,15 @@ const layerNames={ema:'EMA 21 / 55 / 100 / 200',channel:'三色趋势通道',wav
 let emaByKey={};
 const spans={'1m':60000,'5m':300000,'15m':900000,'1H':3600000,'4H':14400000,'1Dutc':86400000};
 let signals=[],swings;
+function studyProfile(symbol,bar){
+ if(symbol==='BTC'&&bar==='1H')return btcSpotOneHour;
+ if(symbol==='BTC-P'&&bar==='4H')return btcPerpFourHour;
+ if(symbol==='ETH-USDT-SWAP'&&bar==='4H')return ethPerpFourHour;
+ return undefined;
+}
+function studyBars(bars,bar){
+ return bars.map(r=>r.length===6?[...r,Number(r[0]+spans[bar]<=Date.now())]:r);
+}
 function filterControls(box){
   for(const [key,name] of Object.entries(layerNames)){
     const label=document.createElement('label'),input=document.createElement('input');
@@ -16,30 +25,22 @@ function filterControls(box){
   }
 }
 function calcStudy(bars){
-  signals=pulseFilters(bars.map(r=>r.length===6?[...r,Number(r[0]+spans[st.bar]<=Date.now())]:r),st.s==='ETH-USDT-SWAP'&&st.bar==='4H'?ethPerpFourHour:undefined);
+  signals=pulseFilters(studyBars(bars,st.bar),studyProfile(st.s,st.bar));
   swings=swingSeries(bars,signals);
   emaByKey={};
   if(trendVisible() && st.layers.ema)trendOptions().ema.forEach((e,i)=>{
     if(!e.enabled)return;
     const key='ema'+i,name='EMA'+e.period;colors[key]=e.color;emaByKey[key]=e;
     let mean;series[key]=bars.map((r,j)=>{mean=j?mean+(r[4]-mean)*2/(e.period+1):r[4];return j<bars.length-trendOptions().emaHistory?null:mean});
-    const value=series[key].at(-1);addReading(name,Number.isFinite(value)?fmt(value):'—');
     const span=document.createElement('span');span.className='emaLegend';span.style.setProperty('--ema-color',e.color);span.textContent=name;$('legend').append(span);
   });
-  const log=$('latestSignals');
-  log.hidden=!st.layers.labels || !trendVisible() || !trendOptions().labels;
-  log.replaceChildren();
-  for(let i=signals.length-1; i>=0 && log.children.length<3;i--){
-    const s=signals[i], labels=[s.signal===1?'顺势多':s.signal===-1?'顺势空':'',swings.tags[i]||s.trend.tag,...visibleDivs(s).map(e=>(e.side==='bear'?'顶背离 · 空':'底背离 · 多')+(e.grade||''))].filter(Boolean);
-    if(!labels.length)continue;
-    const row=document.createElement('div');
-    row.textContent=date(bars[i][0]+spans[st.bar])+' 收盘 · '+labels.map(labelText).join(' / ');
-    log.append(row);
-  }
-  if(!log.children.length)log.textContent='当前可见历史中暂无已确认信号';
   $('waveSection').hidden=!st.layers.wave;
-  const latest=signals.findLast((s,i)=>s.ready && (bars[i][6]===1 || (bars[i][6]===undefined && bars[i][0]+spans[st.bar]<=Date.now())));
-  $('studyState').textContent=latest?'最近收盘 · '+({'1':'绿色偏多','0':'灰色震荡','-1':'红色偏空'})[latest.env]+' · 波段 '+latest.wave.toFixed(1):'等待足够的历史 K 线';
+  const lastIndex=bars.length-1,lastBar=bars[lastIndex];
+  const forming=lastBar && (lastBar[6]===0 || (lastBar[6]===undefined && lastBar[0]+spans[st.bar]>Date.now()));
+  const live=forming&&signals[lastIndex]?.ready?signals[lastIndex]:null;
+  const latest=live||signals.findLast((s,i)=>s.ready && (bars[i][6]===1 || (bars[i][6]===undefined && bars[i][0]+spans[st.bar]<=Date.now())));
+  const freshness=live?'当前周期未收盘':'最近收盘';
+  $('studyState').textContent=latest?freshness+' · '+({'1':'绿色偏多','0':'灰色震荡','-1':'红色偏空'})[latest.env]+' · 波段 '+latest.wave.toFixed(1):'等待足够的历史 K 线';
 }
 function drawChannel(ctx,part,x,y,step){
  if(!st.layers.channel || !trendVisible())return;
@@ -101,30 +102,50 @@ function drawLabels(ctx,part,rows,x,y){
   relevant.forEach((p,j)=>{if(p.i>=offset)ctx.fillText(String(j+1),x(p.i-offset),y(p.value)+(p.peak?-5:12))});
  }
  if(st.layers.labels && trendOptions().labels){
-  ctx.font=chartFont();ctx.textAlign='center';let lastX=-Infinity;
+  ctx.font=chartFont();ctx.textAlign='center';let lastX=-Infinity,lastRangeX=-Infinity;
+  const rangePriority=studyProfile(st.s,st.bar)?.rangeRejection;
   part.forEach((s,i)=>{
    const tag=swings.tags[i+offset]||s.trend.tag||(s.signal===1?'顺势多':s.signal===-1?'顺势空':'');
-   if(!tag||x(i)-lastX<48)return;
+   const rangeTag=rangePriority&&(tag==='区间回落'||tag==='区间反弹');
+   if(!tag||(rangeTag?x(i)-lastRangeX<40:x(i)-lastX<48))return;
    const above=['区间回落','潜在顶部','顺势空','回调'].includes(tag);
    const yy=Math.max(10,Math.min(ctx.canvas.clientHeight-39,y(rows[i][above?2:3])+(above?-12:12)));
    const text=labelText(tag),width=ctx.measureText(text).width+6;ctx.fillStyle=alphaColor(trendOptions().tags[tag]);
-   ctx.fillRect(x(i)-width/2,yy-7,width,14);ctx.fillStyle='#fff';ctx.fillText(text,x(i),yy+4);lastX=x(i);
+   ctx.fillRect(x(i)-width/2,yy-7,width,14);ctx.fillStyle='#fff';ctx.fillText(text,x(i),yy+4);lastX=x(i);if(rangeTag)lastRangeX=x(i);
   });
  }
  ctx.restore();
 }
-async function loadResults(){
- try{
- const data=await(await fetch('study.json')).json();
- $('btBody').innerHTML=Object.entries(data).map(([k,r])=>'<tr><th>'+period[k]+'</th><td>'+r.n+'</td><td>'+(r.n?(100*r.wins/r.n).toFixed(1)+'%':'—')+'</td><td class="'+(r.net<0?'down':'up')+'">'+pct(r.net)+'</td><td>'+r.dd.toFixed(2)+'%</td><td>'+r.top+' / '+r.bottom+'</td></tr>').join('');
- }catch{$('btBody').textContent='历史结果暂时无法载入'}
-}
 function setupComparison(){
  let data;
  const dialog=$('tvCompare'),select=$('compareBar');
+ function comparisonRows(key,samples){
+  let symbol='BTC',bar;
+  if(key.startsWith('ETH4H-')){symbol='ETH-USDT-SWAP';bar='4H'}
+  else if(key.startsWith('1H-'))bar='1H';
+  else if(key==='1Dutc')bar='1Dutc';
+  else if(key==='4H')bar='4H';
+  else return null;
+  const bars=db[symbol+'_'+bar];
+  if(!bars?.length)return null;
+  const studies=pulseFilters(studyBars(bars,bar),studyProfile(symbol,bar));
+  const wave=key.endsWith('-wave')||key==='1Dutc',side=key.endsWith('-green')?'bull':'bear';
+  const values=new Map(studies.map((s,i)=>{
+   let value=s.wave;
+   if(!wave){
+    if(s.env===0)value=side==='bear'?s.hi-(s.hi-s.lo)*.12:s.lo+(s.hi-s.lo)*.12;
+    else if((side==='bear'&&s.env<0)||(side==='bull'&&s.env>0))value=(s.hi+s.lo)/2;
+    else value=null;
+   }
+   return [bars[i][0],value];
+  }));
+  return samples.map(p=>[p[0],values.get(p[0])??null,p[2]]);
+ }
  function paint(){
   if(!data)return;
-  const rows=data[select.value],el=$('compareCanvas'),w=el.clientWidth,h=190,d=devicePixelRatio||1;
+  const rows=comparisonRows(select.value,data[select.value]);
+  if(!rows){$('compareInfo').textContent='行情历史尚未载入，无法计算对照。';return}
+  const el=$('compareCanvas'),w=el.clientWidth,h=190,d=devicePixelRatio||1;
   el.width=w*d;el.height=h*d;
   const ctx=el.getContext('2d');ctx.scale(d,d);ctx.font=chartFont();
   const vals=rows.flatMap(p=>p.slice(1).filter(Number.isFinite)),lo=Math.min(...vals)-1,hi=Math.max(...vals)+1;

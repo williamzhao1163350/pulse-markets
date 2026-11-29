@@ -37,21 +37,31 @@ function trendStep(bars,i,atr,previous,midEMA,slowEMA,profile={},priorATR=atr){
 }
 
 // Evaluate the rejection on its own closed bar, using the preceding 20 bars for context.
-function exhaustionTag(bars,i,prior){
+function exhaustionTag(bars,i,prior,volumeMultiple=3){
  if(i<20 || !prior?.ready || !prior.env || bars[i][6]===0)return '';
  const [, ,hi,lo,close,volume]=bars[i],span=hi-lo;
  if(span<1.5*prior.atr || span<=0)return '';
  const window=bars.slice(i-20,i),avgVolume=window.reduce((total,r)=>total+r[5],0)/20;
- if(!(avgVolume>0 && volume>=3*avgVolume))return '';
+ if(!(avgVolume>0 && volume>=volumeMultiple*avgVolume))return '';
  const mid=(hi+lo)/2;
  if(prior.env<0 && close>mid && lo<Math.min(...window.map(r=>r[3])))return '潜在底部';
  if(prior.env>0 && close<mid && hi>Math.max(...window.map(r=>r[2])))return '潜在顶部';
  return '';
 }
 function swingSeries(bars,studies,profile={}){
+ let bottomArmed=true;
  let direction=0,high=0,low=0,last,confirmed=[],tags=[];
  for(let i=1;i<bars.length;i++){
   if(profile.exhaustionTags)tags[i]=exhaustionTag(bars,i,studies[i-1]);
+  if(profile.bottomVolumeMultiple && bars[i][6]!==0){
+   // Re-arm after the preceding closed oscillator has left the oversold zone.
+   const prior=studies[i-1];
+   if(prior.wave>-40)bottomArmed=true;
+   else if(bottomArmed && exhaustionTag(bars,i,prior,profile.bottomVolumeMultiple)==='潜在底部'){
+    tags[i]='潜在底部';
+    bottomArmed=false;
+   }
+  }
   const r=bars[i],threshold=3.2*studies[i].atr;
   if(r[2]>=bars[high][2])high=i;
   if(r[3]<=bars[low][3])low=i;
@@ -61,7 +71,8 @@ function swingSeries(bars,studies,profile={}){
   if(!down&&!up)continue;
   const peak=down && (!up || high>low);
   last={i:peak?high:low,value:peak?bars[high][2]:bars[low][3],peak,known:i};
-  confirmed.push(last);if(!profile.exhaustionTags)tags[i]=peak?'潜在顶部':'潜在底部';
+  confirmed.push(last);
+  if(!profile.exhaustionTags && !tags[i] && (peak || !profile.bottomVolumeMultiple))tags[i]=peak?'潜在顶部':'潜在底部';
   direction=peak?-1:1;
   high=i;low=i;
  }

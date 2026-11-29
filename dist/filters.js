@@ -1,7 +1,7 @@
 const btcSpotFourHour={waveMidWeight:.9,waveGainAlpha:2/7.5,waveScale:80,waveSmoothing:.4,exhaustionTags:true};
 const ethPerpFourHour={halfBand:.22};
 const btcSpotOneHour={trail:3,halfBand:.2,box:1.5,waveSource:"hlc3",waveScale:96,waveSmoothing:.30};
-const btcPerpFourHour={waveScale:93,waveSmoothing:.4,rangeBreakBufferATR:.28,rangeEdge:.27,rangeRejection:true,waveRange:{min:-50,max:60},divergencePivot:1,divergenceLevel:30,divergenceEqualTolerance:.002,divergenceGrade:1};
+const btcPerpFourHour={bottomVolumeMultiple:2.5,waveScale:93,waveSmoothing:.4,rangeBreakBufferATR:.28,rangeEdge:.27,rangeRejection:true,waveRange:{min:-50,max:60},divergencePivot:1,divergenceLevel:30,divergenceEqualTolerance:.002,divergenceGrade:1};
 // Inputs are chronological [timestamp, open, high, low, close, volume, confirmed].
 function pulseFilters(bars,profile={}) {
   const stepTrend=typeof trendStep==="function"?trendStep:require("./trend.js").trendStep;

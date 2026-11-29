@@ -107,11 +107,12 @@ function drawLabels(ctx,part,rows,x,y,offset){
  }
  if(st.layers.labels && trendOptions().labels){
   ctx.font=chartFont();ctx.textAlign='center';let lastX=-Infinity,lastRangeX=-Infinity;
-  const rangePriority=studyProfile(st.s,st.bar)?.rangeRejection;
+  const profile=studyProfile(st.s,st.bar);
+  const rangePriority=profile?.rangeRejection;
   part.forEach((s,i)=>{
    const tag=swings.tags[i+offset]||s.trend.tag||(s.signal===1?'顺势多':s.signal===-1?'顺势空':'');
    const rangeTag=rangePriority&&(tag==='区间回落'||tag==='区间反弹');
-   const potential=studyProfile(st.s,st.bar)?.exhaustionTags && swings.tags[i+offset];
+   const potential=(profile?.exhaustionTags && swings.tags[i+offset]) || (profile?.bottomVolumeMultiple && tag==='潜在底部');
    if(!tag||(!potential&&(rangeTag?x(i)-lastRangeX<40:x(i)-lastX<48)))return;
    const above=['区间回落','潜在顶部','顺势空','回调'].includes(tag);
    const yy=Math.max(10,Math.min(ctx.canvas.clientHeight-39,y(rows[i][above?2:3])+(above?-12:12)));

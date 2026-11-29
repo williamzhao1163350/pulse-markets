@@ -3,6 +3,7 @@ let emaByKey={};
 const spans={'1m':60000,'5m':300000,'15m':900000,'1H':3600000,'4H':14400000,'1Dutc':86400000};
 let signals=[],swings;
 function studyProfile(symbol,bar){
+ if(symbol==='BTC'&&bar==='4H')return btcSpotFourHour;
  if(symbol==='BTC'&&bar==='1H')return btcSpotOneHour;
  if(symbol==='BTC-P'&&bar==='4H')return btcPerpFourHour;
  if(symbol==='ETH-USDT-SWAP'&&bar==='4H')return ethPerpFourHour;
@@ -26,7 +27,7 @@ function filterControls(box){
 }
 function calcStudy(bars){
   signals=pulseFilters(studyBars(bars,st.bar),studyProfile(st.s,st.bar));
-  swings=swingSeries(bars,signals);
+  swings=swingSeries(studyBars(bars,st.bar),signals,studyProfile(st.s,st.bar));
   emaByKey={};
   if(trendVisible() && st.layers.ema)trendOptions().ema.forEach((e,i)=>{
     if(!e.enabled)return;
@@ -110,7 +111,8 @@ function drawLabels(ctx,part,rows,x,y,offset){
   part.forEach((s,i)=>{
    const tag=swings.tags[i+offset]||s.trend.tag||(s.signal===1?'顺势多':s.signal===-1?'顺势空':'');
    const rangeTag=rangePriority&&(tag==='区间回落'||tag==='区间反弹');
-   if(!tag||(rangeTag?x(i)-lastRangeX<40:x(i)-lastX<48))return;
+   const potential=studyProfile(st.s,st.bar)?.exhaustionTags && swings.tags[i+offset];
+   if(!tag||(!potential&&(rangeTag?x(i)-lastRangeX<40:x(i)-lastX<48)))return;
    const above=['区间回落','潜在顶部','顺势空','回调'].includes(tag);
    const yy=Math.max(10,Math.min(ctx.canvas.clientHeight-39,y(rows[i][above?2:3])+(above?-12:12)));
    const text=labelText(tag),width=ctx.measureText(text).width+6;ctx.fillStyle=alphaColor(trendOptions().tags[tag]);
@@ -127,9 +129,9 @@ function setupComparison(){
   if(key.startsWith('ETH4H-')){symbol='ETH-USDT-SWAP';bar='4H'}
   else if(key.startsWith('1H-'))bar='1H';
   else if(key==='1Dutc')bar='1Dutc';
-  else if(key==='4H')bar='4H';
+  else if(key==='4H'||key==='4H-wave')bar='4H';
   else return null;
-  const bars=db[symbol+'_'+bar];
+  const bars=key==='4H-wave'?data.btcSpot4hReplay:db[symbol+'_'+bar];
   if(!bars?.length)return null;
   const profile=studyProfile(symbol,bar);
   const studies=pulseFilters(studyBars(bars,bar),profile);
@@ -163,11 +165,16 @@ function setupComparison(){
   const pairs=sample.filter(p=>p[1]!==null),mae=pairs.reduce((sum,p)=>sum+Math.abs(p[2]-p[1]),0)/pairs.length;
   const hourly=select.value.startsWith('1H-');$('hourExample').hidden=!hourly;
   const eth=select.value.startsWith('ETH4H-');$('spotChart').textContent=eth?'查看 ETH 永续 4 小时图表':'查看此现货图表';
+  if(select.value==='4H-wave'){
+   const replay=data.btcSpot4hReplay,forming=pulseFilters(replay,btcSpotFourHour).at(-1).wave;
+   $('compareInfo').textContent='BTC/USDT 现货 4 小时 · '+pairs.length+' 根收盘样本，显示波形平均绝对偏差 '+mae.toFixed(2)+' 点。11 月 29 日 21:11（奥克兰）未收盘独立读数：TV −27，工作台 '+forming.toFixed(2)+'。';
+   return;
+  }
   if(eth){const wave=select.value.endsWith('wave');$('compareInfo').textContent='OKX ETH-USDT-SWAP · 0822 样本，11 月 27 日 04:00 UTC。十字线开高低收 1727.82 / 1754.99 / 1725.01 / 1734.31。'+sample.length+' 个截图估读点，'+pairs.length+' 个可配对，平均绝对偏差 '+mae.toFixed(1)+(wave?' 个波段刻度。':' USDT。');return}
   if(hourly){const wave=select.value==='1H-wave';$('compareInfo').textContent='11 月 23 日 14:00（奥克兰），开高低收与截图一致。'+(wave?'副图按显示范围 ±50 比较。':'比较同色通道中线。')+'截图可读 '+sample.length+' 根，其中可配对 '+pairs.length+' 根，平均绝对偏差 '+mae.toFixed(wave?1:0)+(wave?' 个波段刻度。':' USDT。');return}
   $('compareInfo').textContent=select.value==='4H'?'11 月 19 日 16:00 UTC 的开高低收与截图一致。红带共 '+sample.length+' 个截图估读点，平均绝对偏差约 '+Math.round(mae)+' USDT。通道和标签按独立规则计算。':'共 '+sample.length+' 个可辨读数，整段平均绝对偏差 '+mae.toFixed(1)+' 个波段刻度。';
  }
- $('compareTV').onclick=async()=>{select.value=st.s==='ETH-USDT-SWAP'&&st.bar==='4H'?'ETH4H-red':st.bar==='1H'?'1H-red':st.bar==='1Dutc'?'1Dutc':'4H';dialog.showModal();try{if(!data)data=await(await fetch('chart-reference.json')).json();paint()}catch{$('compareInfo').textContent='对照数据载入失败，请稍后重试。'}};
+ $('compareTV').onclick=async()=>{select.value=st.s==='ETH-USDT-SWAP'&&st.bar==='4H'?'ETH4H-red':st.s==='BTC'&&st.bar==='4H'?'4H-wave':st.bar==='1H'?'1H-red':st.bar==='1Dutc'?'1Dutc':'4H';dialog.showModal();try{if(!data)data=await(await fetch('chart-reference.json')).json();paint()}catch{$('compareInfo').textContent='对照数据载入失败，请稍后重试。'}};
  document.addEventListener('desk-theme-change',()=>{if(dialog.open)paint()});
  select.onchange=paint;$('compareClose').onclick=()=>dialog.close();
  $('spotChart').onclick=()=>{dialog.close();const eth=select.value.startsWith('ETH4H-');st.s=eth?'ETH-USDT-SWAP':'BTC';st.bar=eth?'4H':select.value.split('-')[0];count=st.bar==='1H'?165:st.bar==='4H'?137:154;choose()};

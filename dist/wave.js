@@ -91,6 +91,11 @@ function drawWave(part,width,x,right,step,ticks,range,offset){
   }
  }));
  ctx.restore();
+ if(studyProfile(st.s,st.bar)===btcSpotFourHour){
+  const value=part.at(-1).wave,text=String(Math.round(value));
+  const tx=Math.max(8,Math.min(x(part.length-1)+step/2+4,right-ctx.measureText(text).width-2));
+  ctx.fillStyle=chartInk.text;ctx.fillText(text,tx,wy(value)-3);
+ }
  drawTime(ctx,ticks,x,candleRight,h);paneCross(ctx,'wavePlot',x,right,0,h-22,yy=>((mid-yy)/amp).toFixed(1));
  if(hover>=0&&hover<rows.length){const text=date(rows[hover][0])+' NZ';badge(ctx,text,Math.max(1,Math.min(right-text.length*7-10,x(hover)-42)),h-10)}
 }

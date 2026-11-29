@@ -1,3 +1,4 @@
+const btcSpotFourHour={waveMidWeight:.9,waveGainAlpha:2/7.5,waveScale:80,waveSmoothing:.4,exhaustionTags:true};
 const ethPerpFourHour={halfBand:.22};
 const btcSpotOneHour={trail:3,halfBand:.2,box:1.5,waveSource:"hlc3",waveScale:96,waveSmoothing:.30};
 const btcPerpFourHour={waveScale:93,waveSmoothing:.4,rangeBreakBufferATR:.28,rangeEdge:.27,rangeRejection:true,waveRange:{min:-50,max:60},divergencePivot:1,divergenceLevel:30,divergenceEqualTolerance:.002,divergenceGrade:1};
@@ -11,13 +12,14 @@ function pulseFilters(bars,profile={}) {
   for (let i = 0; i < bars.length; i++) {
     const [, , high, low, close] = bars[i];
     const previous = i ? bars[i-1][4] : close;
-    const source = profile.waveSource === "hlc3" ? (high + low + close) / 3 : close;
+    const source = profile.waveMidWeight !== undefined ? close + profile.waveMidWeight*((high+low)/2-close) : profile.waveSource === "hlc3" ? (high + low + close) / 3 : close;
     const diff = source - (previousWaveSource ?? source);
     previousWaveSource = source;
     const tr = Math.max(high-low, high-previous, previous-low);
     atr = i ? (13*atr+tr)/14 : tr;
-    gain+=(Math.max(0,diff)-gain)/3;
-    loss+=(Math.max(0,-diff)-loss)/3;
+    const gainAlpha=profile.waveGainAlpha??1/3;
+    gain+=(Math.max(0,diff)-gain)*gainAlpha;
+    loss+=(Math.max(0,-diff)-loss)*gainAlpha;
     const momentum = gain+loss ? (profile.waveScale??84)*(gain-loss)/(gain+loss) : 0;
     const waveSmoothing=profile.waveSmoothing??1/3;
     stage+=(momentum-stage)*waveSmoothing;wave+=(stage-wave)*waveSmoothing;
@@ -70,6 +72,7 @@ function pulseFilters(bars,profile={}) {
 if(typeof module!=='undefined')module.exports=pulseFilters;
 
 if(typeof module!=='undefined'){
+  module.exports.btcSpotFourHour=btcSpotFourHour;
   module.exports.ethPerpFourHour=ethPerpFourHour;
   module.exports.btcSpotOneHour=btcSpotOneHour;
   module.exports.btcPerpFourHour=btcPerpFourHour;

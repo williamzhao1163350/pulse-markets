@@ -36,9 +36,22 @@ function trendStep(bars,i,atr,previous,midEMA,slowEMA,profile={},priorATR=atr){
  return {env,cap,floor,tag};
 }
 
-function swingSeries(bars,studies){
+// Evaluate the rejection on its own closed bar, using the preceding 20 bars for context.
+function exhaustionTag(bars,i,prior){
+ if(i<20 || !prior?.ready || !prior.env || bars[i][6]===0)return '';
+ const [, ,hi,lo,close,volume]=bars[i],span=hi-lo;
+ if(span<1.5*prior.atr || span<=0)return '';
+ const window=bars.slice(i-20,i),avgVolume=window.reduce((total,r)=>total+r[5],0)/20;
+ if(!(avgVolume>0 && volume>=3*avgVolume))return '';
+ const mid=(hi+lo)/2;
+ if(prior.env<0 && close>mid && lo<Math.min(...window.map(r=>r[3])))return '潜在底部';
+ if(prior.env>0 && close<mid && hi>Math.max(...window.map(r=>r[2])))return '潜在顶部';
+ return '';
+}
+function swingSeries(bars,studies,profile={}){
  let direction=0,high=0,low=0,last,confirmed=[],tags=[];
  for(let i=1;i<bars.length;i++){
+  if(profile.exhaustionTags)tags[i]=exhaustionTag(bars,i,studies[i-1]);
   const r=bars[i],threshold=3.2*studies[i].atr;
   if(r[2]>=bars[high][2])high=i;
   if(r[3]<=bars[low][3])low=i;
@@ -48,7 +61,7 @@ function swingSeries(bars,studies){
   if(!down&&!up)continue;
   const peak=down && (!up || high>low);
   last={i:peak?high:low,value:peak?bars[high][2]:bars[low][3],peak,known:i};
-  confirmed.push(last);tags[i]=peak?'潜在顶部':'潜在底部';
+  confirmed.push(last);if(!profile.exhaustionTags)tags[i]=peak?'潜在顶部':'潜在底部';
   direction=peak?-1:1;
   high=i;low=i;
  }

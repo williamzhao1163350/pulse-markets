@@ -1,5 +1,5 @@
 // Closed bars advance the channel; a forming bar can only extend the dotted swing.
-function trendStep(bars,i,atr,previous,midEMA,slowEMA,profile={}){
+function trendStep(bars,i,atr,previous,midEMA,slowEMA,profile={},priorATR=atr){
  const [, ,h,l,c,,confirmed]=bars[i];
  if(previous && confirmed===0)return {...previous,tag:''};
  const {trail=2,halfBand=.28,box=1.5}=profile;
@@ -18,8 +18,10 @@ function trendStep(bars,i,atr,previous,midEMA,slowEMA,profile={}){
   }
  }else if(i>0){
   const priorClose=bars[i-1][4];
-  if(c>cap && priorClose>cap && c>midEMA){env=1;floor=mid-trail*atr;cap=floor+2*pad}
-  if(c<floor && priorClose<floor && c<midEMA){env=-1;cap=mid+trail*atr;floor=cap-2*pad}
+  const multiplier=profile.rangeBreakBufferATR??0;
+  const buffer=atr*multiplier,priorBuffer=priorATR*multiplier;
+  if(c>cap+buffer && priorClose>cap+priorBuffer && c>midEMA){env=1;floor=mid-trail*atr;cap=floor+2*pad}
+  if(c<floor-buffer && priorClose<floor-priorBuffer && c<midEMA){env=-1;cap=mid+trail*atr;floor=cap-2*pad}
  }
  let tag='';
  if(i>20 && previous){

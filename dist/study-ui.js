@@ -128,10 +128,11 @@ function setupComparison(){
   else return null;
   const bars=db[symbol+'_'+bar];
   if(!bars?.length)return null;
-  const studies=pulseFilters(studyBars(bars,bar),studyProfile(symbol,bar));
+  const profile=studyProfile(symbol,bar);
+  const studies=pulseFilters(studyBars(bars,bar),profile);
   const wave=key.endsWith('-wave')||key==='1Dutc',side=key.endsWith('-green')?'bull':'bear';
   const values=new Map(studies.map((s,i)=>{
-   let value=s.wave;
+   let value=displayedWave(s.wave,profile?.waveRange);
    if(!wave){
     if(s.env===0)value=side==='bear'?s.hi-(s.hi-s.lo)*.12:s.lo+(s.hi-s.lo)*.12;
     else if((side==='bear'&&s.env<0)||(side==='bull'&&s.env>0))value=(s.hi+s.lo)/2;

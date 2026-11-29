@@ -1,5 +1,5 @@
 const ethPerpFourHour={halfBand:.22};
-const btcSpotOneHour={trail:3,halfBand:.2,box:1.5};
+const btcSpotOneHour={trail:3,halfBand:.2,box:1.5,waveSource:"hlc3",waveScale:96,waveSmoothing:.30};
 const btcPerpFourHour={waveScale:93,waveSmoothing:.4,rangeEdge:.27,rangeRejection:true,waveRange:{min:-50,max:60},divergencePivot:1,divergenceLevel:30,divergenceEqualTolerance:.002,divergenceGrade:1};
 // Inputs are chronological [timestamp, open, high, low, close, volume, confirmed].
 function pulseFilters(bars,profile={}) {
@@ -7,10 +7,13 @@ function pulseFilters(bars,profile={}) {
   const lengths = [21, 55, 100, 200];
   const means = [], result = [];
   let atr = 0, gain = 0, loss = 0, wave = 0, stage=0,vol60=0,compressed=false,lastTop, lastBottom;
+  let previousWaveSource;
   for (let i = 0; i < bars.length; i++) {
     const [, , high, low, close] = bars[i];
     const previous = i ? bars[i-1][4] : close;
-    const diff = close - previous;
+    const source = profile.waveSource === "hlc3" ? (high + low + close) / 3 : close;
+    const diff = source - (previousWaveSource ?? source);
+    previousWaveSource = source;
     const tr = Math.max(high-low, high-previous, previous-low);
     atr = i ? (13*atr+tr)/14 : tr;
     gain+=(Math.max(0,diff)-gain)/3;

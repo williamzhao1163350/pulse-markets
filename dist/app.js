@@ -34,11 +34,22 @@ function indicators(){
   legend.textContent='━ BOLL '+period;
   $('legend').append(legend);
 }
-function render(){let a=active(),p=catalog.get(st.s);$('chartName').textContent=p.base+' / '+p.quote+' · '+period[st.bar]+' · OKX '+productLabel(p);let live=Date.now()-(fresh[key()]||0)<65000;$('status').textContent=live?'OKX 行情已连接':'历史快照 · 等待更新';$('source').textContent='OKX · '+(live?'已同步 ':'快照 ')+(a.length?date(a.at(-1)[0])+' 开盘':'暂无数据');controls();list();indicators();calcStudy(a);draw()}
-function draw(){let el=$('chart'),w=el.clientWidth,h=el.clientHeight;if(!w)return;let d=devicePixelRatio||1;el.width=w*d;el.height=h*d;let ctx=el.getContext('2d');ctx.scale(d,d);let a=active();rows=a.slice(-count);if(!rows.length){const wave=$('wavePlot');wave.getContext('2d').clearRect(0,0,wave.width,wave.height);$('tip').hidden=true;ctx.font=chartFont();ctx.fillStyle=chartInk.text;ctx.fillText('等待 OKX 行情',18,30);return}ctx.font=chartFont();
-const tags=emaPriceTags(),x0=8,top=14,bottom=h-29;
-const lastBar=rows.at(-1),ticker=tick[st.s],market=ticker?.[2]&&Number.isFinite(ticker[0])?ticker[0]:lastBar[4];
-let part=signals.slice(-rows.length),signalOffset=signals.length-part.length,waveEvents=new Map();part.forEach(s=>visibleDivs(s).forEach(e=>{const i=e.to-signalOffset;if(i>=0&&i<part.length&&!waveEvents.has(i))waveEvents.set(i,e)}));let channels=st.layers.channel&&trendVisible()?part.filter((s,i)=>s.ready&&i>=part.length-trendOptions().channelHistory&&trendOptions().bands[s.env<0?'bear':s.env>0?'bull':'neutral'].enabled).flatMap(s=>[s.hi,s.lo]):[];let ext=Object.values(series).flatMap(v=>v.slice(-rows.length).flat().filter(Number.isFinite)),lo=Math.min(market,...rows.map(v=>v[3]),...ext,...channels),hi=Math.max(market,...rows.map(v=>v[2]),...ext,...channels),pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;let y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
+function render(){let a=active(),p=catalog.get(st.s);$('chartName').textContent=p.base+' / '+p.quote+' · '+period[st.bar]+' · OKX '+productLabel(p);let live=Date.now()-(fresh[key()]||0)<65000;$('status').textContent=live?'OKX 行情已连接':'历史快照 · 等待更新';controls();list();indicators();calcStudy(a);draw()}
+function draw(){let el=$('chart'),w=el.clientWidth,h=el.clientHeight;if(!w)return;let d=devicePixelRatio||1;el.width=w*d;el.height=h*d;let ctx=el.getContext('2d');ctx.scale(d,d);let a=active();const end=Math.min(a.length,Math.max(count,candleEnd(a,viewTime)));
+const start=Math.max(0,end-count);
+rows=a.slice(start,end);
+$('goLive').hidden=viewTime===null;
+const source=$('source');
+if(viewTime!==null&&rows.length){
+ source.textContent='历史 · '+date(rows[0][0])+' — '+date(rows.at(-1)[0]);
+}else{
+ const live=Date.now()-(fresh[key()]||0)<65000;
+ source.textContent='OKX · '+(live?'已同步 ':'快照 ')+(a.length?date(a.at(-1)[0])+' 开盘':'暂无数据');
+}
+if(!rows.length){const wave=$('wavePlot');wave.getContext('2d').clearRect(0,0,wave.width,wave.height);$('tip').hidden=true;ctx.font=chartFont();ctx.fillStyle=chartInk.text;ctx.fillText('等待 OKX 行情',18,30);return}ctx.font=chartFont();
+const tags=emaPriceTags(end-1),x0=8,top=14,bottom=h-29;
+const lastBar=a.at(-1),ticker=tick[st.s],market=ticker?.[2]&&Number.isFinite(ticker[0])?ticker[0]:lastBar[4];
+let part=signals.slice(start,end),signalOffset=start,waveEvents=new Map();part.forEach(s=>visibleDivs(s).forEach(e=>{const i=e.to-signalOffset;if(i>=0&&i<part.length&&!waveEvents.has(i))waveEvents.set(i,e)}));let channels=st.layers.channel&&trendVisible()?part.filter((s,i)=>s.ready&&i>=part.length-trendOptions().channelHistory&&trendOptions().bands[s.env<0?'bear':s.env>0?'bull':'neutral'].enabled).flatMap(s=>[s.hi,s.lo]):[];const visibleSeries=Object.entries(series).map(([k,values])=>[k,values.slice(start,end).map((v,i)=>emaByKey[k]&&start+i<end-trendOptions().emaHistory?null:v)]);let ext=visibleSeries.flatMap(([,v])=>v.flat().filter(Number.isFinite)),lo=Math.min(viewTime===null?market:Infinity,...rows.map(v=>v[3]),...ext,...channels),hi=Math.max(viewTime===null?market:-Infinity,...rows.map(v=>v[2]),...ext,...channels),pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;let y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
 const axisWidth=Math.ceil(Math.max(...[lo,hi,market].map(v=>ctx.measureText(fmt(v)).width)))+12;
 const right=w-axisWidth;
 const tagWidth=tags.length?Math.min(Math.ceil(Math.max(...tags.map(t=>ctx.measureText(t.text).width)))+25,Math.max(0,(right-x0)*.45)):0;
@@ -52,41 +63,48 @@ const ticks=timeTicks(rows,spans[st.bar],candleRight-x0);for(const t of ticks)pa
 drawChannel(ctx,part,x,y,step);rows.forEach((r,i)=>{let xx=x(i),col=r[4]>=r[1]?'#469783':'#d45149',bw=Math.max(1,step*.65);const event=st.layers.wave?waveEvents.get(i):null;
 if(event)col=event.side==='bear'?waveStyle().bearCandle:waveStyle().bullCandle;
 if(st.type==='candle'){path([[xx,y(r[2])],[xx,y(r[3])]],col);ctx.fillStyle=col;ctx.fillRect(xx-bw/2,Math.min(y(r[1]),y(r[4])),bw,Math.max(1,Math.abs(y(r[4])-y(r[1]))))}});
-if(st.type==='line')path(rows.map((v,i)=>[x(i),y(v[4])]),'#27866b');for(let [k,all] of Object.entries(series)){let sub=all.slice(-rows.length);ctx.lineWidth=emaByKey[k]?.width||1;for(let j=0;j<(k==='BOLL'?3:1);j++)path(sub.flatMap((v,i)=>v==null?[]:[[x(i),y(Array.isArray(v)?v[j]:v)]]),colors[k])}
-ctx.lineWidth=1;drawLabels(ctx,part,rows,x,y);drawWave(part,w,x,right,step,ticks,studyProfile(st.s,st.bar)?.waveRange);
+if(st.type==='line')path(rows.map((v,i)=>[x(i),y(v[4])]),'#27866b');for(let [k,sub] of visibleSeries){ctx.lineWidth=emaByKey[k]?.width||1;for(let j=0;j<(k==='BOLL'?3:1);j++)path(sub.flatMap((v,i)=>v==null?[]:[[x(i),y(Array.isArray(v)?v[j]:v)]]),colors[k])}
+ctx.lineWidth=1;drawLabels(ctx,part,rows,x,y,start);drawWave(part,w,x,right,step,ticks,studyProfile(st.s,st.bar)?.waveRange,start);
 const yy=y(market),priceColor=market>=lastBar[1]?'#287663':'#ae423e';
-path([[x0,yy],[right,yy]],priceColor,[3,4]);
+const showMarket=yy>=top&&yy<=bottom;
+if(showMarket)path([[x0,yy],[right,yy]],priceColor,[3,4]);
 path([[right,0],[right,h]],chartInk.grid);
 drawEmaTags(ctx,tags,candleRight,right,y,top,bottom);
 if(!st.layers.wave)drawTime(ctx,ticks,x,candleRight,h);
 paneCross(ctx,'chart',x,right,top,bottom,yy=>fmt(lo+(bottom-yy)/(bottom-top)*(hi-lo)));
 // The market badge owns the final canvas layer, including when the crosshair meets it.
-ctx.fillStyle=priceColor;ctx.fillRect(right,yy-9,axisWidth,18);
-ctx.fillStyle='#fff';ctx.fillText(fmt(market),right+5,yy+4,axisWidth-9);
+if(showMarket){ctx.fillStyle=priceColor;ctx.fillRect(right,yy-9,axisWidth,18);
+ctx.fillStyle='#fff';ctx.fillText(fmt(market),right+5,yy+4,axisWidth-9);}
 if(hover>=0&&hover<rows.length){let r=rows[hover];$('tip').textContent=date(r[0])+' NZ　开 '+fmt(r[1])+'　高 '+fmt(r[2])+'　低 '+fmt(r[3])+'　收 '+fmt(r[4])+'　波段 '+part[hover].wave.toFixed(1);$('tip').hidden=false}else $('tip').hidden=true}
-async function api(endpoint){let r=await fetch('https://www.okx.com/api/v5/market/'+endpoint,{signal:AbortSignal.timeout(10000),cache:'no-store'}),j=await r.json();if(j.code!=='0'||!j.data?.length)throw Error('行情不可用');return j.data}
+async function api(endpoint,allowEmpty=false){let r=await fetch('https://www.okx.com/api/v5/market/'+endpoint,{signal:AbortSignal.timeout(10000),cache:'no-store'}),j=await r.json();if(j.code!=='0'||!Array.isArray(j.data)||(!allowEmpty&&!j.data.length))throw Error('行情不可用');return j.data}
 const loadingHistory=new Set();
 async function warmHistory(k,s,b){
- if(loadingHistory.has(k)||!db[k]?.length||db[k].length>=620)return;
+ for(let page=0;page<2 && db[k]?.length<620;page++){
+  if(!await loadOlder(k,s,b))break;
+ }
+}
+const historyRetry=new Map(),historyEnd=new Map();
+async function loadOlder(k,s,b){
+ const before=db[k]?.[0]?.[0];
+ if(!before||loadingHistory.has(k)||historyEnd.get(k)===before||Date.now()<(historyRetry.get(k)||0))return false;
  loadingHistory.add(k);
  try{
-   for(let page=0;page<2 && db[k].length<620;page++){
-     const before=db[k][0][0];
-     const raw=await api('history-candles?instId='+inst(s)+'&bar='+b+'&after='+before+'&limit=300');
+     const raw=await api('history-candles?instId='+inst(s)+'&bar='+b+'&after='+before+'&limit=300',true);
      const older=raw.filter(r=>+r[0]<before).map(r=>[...r.slice(0,6).map(Number),+r[8]]).sort((a,b)=>a[0]-b[0]);
-     if(!older.length||(catalog.get(s).category==='1' && older.at(-1)[0]+spans[b]!==db[k][0][0]))break;
-     db[k]=older.concat(db[k]).slice(-900);
-   }
- }catch{}finally{loadingHistory.delete(k)}
- if(k===key())render();
+     if(before!==db[k][0][0])return false;
+     if(!older.length){historyEnd.set(k,before);return false}
+     db[k]=older.concat(db[k]);
+     if(k===key())render();
+     return true;
+ }catch{historyRetry.set(k,Date.now()+5000);return false}finally{loadingHistory.delete(k)}
 }
 async function sync(){let s=st.s,b=st.bar,k=key(),id=++generation;try{let rows=await api('candles?instId='+inst(s)+'&bar='+b+'&limit=220');if(id!==generation)return;const merged=new Map((db[k]||[]).map(r=>[r[0],r]));
 for(const r of rows)merged.set(+r[0],[...r.slice(0,6).map(Number),+r[8]]);
 const sorted=[...merged.values()].sort((a,b)=>a[0]-b[0]);let first=sorted.length-1;
 while(first>0 && (catalog.get(s).category!=='1'||sorted[first][0]-sorted[first-1][0]===spans[b]))first--;
-db[k]=sorted.slice(first).slice(-900);fresh[k]=Date.now();warmHistory(k,s,b)}catch{}if(id===generation)render()}
+db[k]=viewTime===null && !loadingHistory.has(k)?sorted.slice(first):sorted;fresh[k]=Date.now();warmHistory(k,s,b)}catch{}if(id===generation)render()}
 async function quotes(){await Promise.all(['SPOT','SWAP'].map(async type=>{try{let data=await api('tickers?instType='+type);const byId=new Map(data.map(t=>[t.instId,t]));for(let s of new Set([...st.watch,st.s])){let t=byId.get(inst(s));if(t)tick[s]=[+t.last,change(+t.last,+t.open24h),true]}}catch{for(let s of st.watch)if(catalog.get(s).type===type)delete tick[s]}}));render()}
-function choose(){hover=-1;save();render();sync()}
+function choose(){finishDrag();viewTime=null;hover=-1;pointer.pane='';save();render();sync()}
 function modal(kind){$('mtitle').textContent=kind==='ind'?'指标设置':'管理自选行情';let box=$('body');box.replaceChildren();for(let k of Object.keys(kind==='ind'?st.inds:assets)){let l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=kind==='ind'?st.inds[k][0]:st.watch.includes(k);l.append(c,kind==='ind'?'BOLL 布林带（±2σ）':k+' · '+assets[k][0]);c.onchange=()=>{if(kind==='ind')st.inds[k][0]=c.checked;else st.watch=c.checked?[...st.watch,k]:st.watch.filter(v=>v!==k);save();render()};if(kind==='ind'){let n=document.createElement('input');n.type='number';n.min=2;n.max=120;n.value=st.inds[k][1];n.setAttribute('aria-label',k+' 周期');n.onchange=()=>{n.value=Math.max(2,Math.min(120,Math.round(+n.value||20)));st.inds[k][1]=+n.value;save();render()};l.append(n)}box.append(l)}if(kind==='ind')filterControls(box);$('modal').showModal()}
 $('settings').onclick=()=>modal('ind');$('manage').onclick=openProductSearch;$('trendSettings').onclick=openTrendSettings;$('close').onclick=$('done').onclick=()=>$('modal').close();$('chartType').onchange=e=>{st.type=e.target.value;save();draw()};wireCharts();
 let eq=$('equity');['NVDA','AAPL','TSLA','MSFT','AMZN','GOOGL','META','RKLB'].forEach(s=>eq.add(new Option(s+' · '+(assets[s]?.[0]||'Rocket Lab'),s)));function stock(){let wrap=$('tv');wrap.replaceChildren();let host=document.createElement('div');host.style.height='100%';host.className='tradingview-widget-container';let inner=document.createElement('div');inner.className='tradingview-widget-container__widget';inner.style.height='100%';let sc=document.createElement('script');sc.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';sc.async=true;sc.textContent=JSON.stringify({autosize:true,symbol:'NASDAQ:'+eq.value,interval:'D',timezone:'Pacific/Auckland',theme:root.dataset.theme,locale:'zh_CN',allow_symbol_change:true,studies:['STD;EMA','STD;SMA'],hide_side_toolbar:false});let link=document.createElement('a');link.href='https://www.tradingview.com/chart/?symbol=NASDAQ%3A'+eq.value;link.target='_blank';link.rel='noopener';link.textContent='在 TradingView 打开 '+eq.value;inner.append(link);host.append(inner,sc);wrap.append(host)}eq.onchange=stock;

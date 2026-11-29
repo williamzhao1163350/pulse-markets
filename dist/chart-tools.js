@@ -20,14 +20,54 @@ function timeTicks(rows,span,width){
 }
 let candleRight=0;
 const pointer={pane:'',y:0};
+// A timestamp keeps the right edge on the same candle across quote updates and history prepends.
+let viewTime=null,drag=null;
+function candleEnd(bars,time){
+ if(time===null)return bars.length;
+ let low=0,high=bars.length;
+ while(low<high){
+  const mid=Math.floor((low+high)/2);
+  if(bars[mid][0]<=time)low=mid+1;else high=mid;
+ }
+ return low;
+}
+function panFrom(anchor,shift){
+ const bars=active();
+ if(!bars.length)return;
+ const end=Math.min(bars.length,Math.max(Math.min(count,bars.length),candleEnd(bars,anchor)+shift));
+ viewTime=end===bars.length && !(shift<0&&bars.length<=count)?null:bars[end-1][0];
+ if(shift<0 && end-count<Math.max(12,count/4))loadOlder(key(),st.s,st.bar);
+ hover=-1;pointer.pane='';draw();
+}
+function finishDrag(){
+ if(!drag)return;
+ const {el,id}=drag;drag=null;el.classList.remove('panning');
+ if(el.hasPointerCapture(id))el.releasePointerCapture(id);
+}
 function wireCharts(){
  const zoom=by=>{count=Math.max(12,Math.min(Math.max(20,Math.min(900,active().length)),Math.round(count*by)));hover=-1;draw()};
  $('plus').onclick=()=>zoom(.72);$('minus').onclick=()=>zoom(1.4);
+ $('goLive').onclick=()=>{finishDrag();viewTime=null;hover=-1;draw()};
  for(const id of ['chart','wavePlot']){
-  const el=$(id);el.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.15:.86)};
-  el.onpointermove=e=>{const box=el.getBoundingClientRect(),px=e.clientX-box.left;pointer.pane=id;pointer.y=e.clientY-box.top;
-   hover=Math.floor((px-8)/(candleRight-8)*rows.length);draw()};
-  el.onpointerleave=()=>{hover=-1;pointer.pane='';draw()};
+  const el=$(id);
+  el.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.15:.86)};
+  el.onpointerdown=e=>{
+   if(drag||!e.isPrimary||e.button!==0||!rows.length||candleRight<=8)return;
+   drag={el,id:e.pointerId,x:e.clientX,anchor:rows.at(-1)[0],size:rows.length,step:(candleRight-8)/rows.length};
+   el.setPointerCapture(e.pointerId);
+  };
+  el.onpointermove=e=>{
+   if(drag){
+    if(e.pointerId!==drag.id)return;
+    const distance=e.clientX-drag.x;
+    if(!el.classList.contains('panning')&&Math.abs(distance)<4)return;
+    count=drag.size;el.classList.add('panning');panFrom(drag.anchor,-Math.round(distance/drag.step));return;
+   }
+   const box=el.getBoundingClientRect(),px=e.clientX-box.left;pointer.pane=id;pointer.y=e.clientY-box.top;
+   hover=Math.floor((px-8)/(candleRight-8)*rows.length);draw();
+  };
+  el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{if(drag?.id===e.pointerId)finishDrag()};
+  el.onpointerleave=()=>{if(!drag){hover=-1;pointer.pane='';draw()}};
  }
  new ResizeObserver(draw).observe($('chart'));
 }

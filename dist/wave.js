@@ -43,13 +43,13 @@ function visibleDivs(s){return s.events.filter(e=>waveStyle()[e.side])}
 function displayedWave(value, range){
  return Math.max(range?.min ?? -50, Math.min(range?.max ?? 50, value));
 }
-function drawWave(part,width,x,right,step,ticks,range){
+function drawWave(part,width,x,right,step,ticks,range,offset){
  if(!st.layers.wave || !part.length)return;
  const o=waveStyle(),el=$('wavePlot'),h=el.clientHeight,scale=devicePixelRatio||1;
  el.width=width*scale;el.height=h*scale;
  const ctx=el.getContext('2d');ctx.scale(scale,scale);ctx.font=chartFont();
  const min=range?.min??-50,max=range?.max??50,amp=(h-46)/(max-min),mid=12+max*amp;
- const wy=v=>mid-displayedWave(v,range)*amp,offset=signals.length-part.length;
+ const wy=v=>mid-displayedWave(v,range)*amp;
  function line(x1,y1,x2,y2,color){
   ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
  }

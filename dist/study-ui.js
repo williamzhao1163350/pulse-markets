@@ -31,7 +31,7 @@ function calcStudy(bars){
   if(trendVisible() && st.layers.ema)trendOptions().ema.forEach((e,i)=>{
     if(!e.enabled)return;
     const key='ema'+i,name='EMA'+e.period;colors[key]=e.color;emaByKey[key]=e;
-    let mean;series[key]=bars.map((r,j)=>{mean=j?mean+(r[4]-mean)*2/(e.period+1):r[4];return j<bars.length-trendOptions().emaHistory?null:mean});
+    let mean;series[key]=bars.map((r,j)=>{mean=j?mean+(r[4]-mean)*2/(e.period+1):r[4];return mean});
     const span=document.createElement('span');span.className='emaLegend';span.style.setProperty('--ema-color',e.color);span.textContent=name;$('legend').append(span);
   });
   $('waveSection').hidden=!st.layers.wave;
@@ -57,11 +57,11 @@ function drawChannel(ctx,part,x,y,step){
   }
  }
 }
-function emaPriceTags(){
+function emaPriceTags(index){
  if(!st.layers.ema || !trendVisible() || !trendOptions().showEmaTags)return [];
  const tags=[];
  for(const [key,option] of Object.entries(emaByKey)){
-  const value=series[key].at(-1);
+  const value=series[key][index];
   if(Number.isFinite(value))tags.push({value,color:option.label,text:'EMA'+option.period+': '+fmt(value)});
  }
  return tags;
@@ -86,20 +86,23 @@ function drawEmaTags(ctx,tags,dataRight,axis,y,top,bottom){
   ctx.fillStyle='#fff';ctx.fillText(t.text,body+3,cy+4,end-body-6);
  }
 }
-function drawLabels(ctx,part,rows,x,y){
+function drawLabels(ctx,part,rows,x,y,offset){
  if(!trendVisible())return;
- const offset=signals.length-part.length;
+
  ctx.save();ctx.beginPath();ctx.rect(7,0,x(part.length-1)-x(0)+12,ctx.canvas.clientHeight-24);ctx.clip();
  if(st.layers.structure && trendOptions().structure && swings){
-  const relevant=swings.confirmed.filter(p=>p.i>=offset);
+  const end=offset+part.length;
+  const relevant=swings.confirmed.filter(p=>p.i>=offset && p.i<end);
+  const next=swings.confirmed.find(p=>p.i>=end);
+  if(next)relevant.push(next);
   const earlier=swings.confirmed.findLast(p=>p.i<offset);
   if(earlier)relevant.unshift(earlier);
   ctx.strokeStyle='#dc9c27';ctx.lineWidth=1;ctx.beginPath();
   relevant.forEach((p,j)=>{const xx=x(p.i-offset),yy=y(p.value);if(j)ctx.lineTo(xx,yy);else ctx.moveTo(xx,yy)});
   ctx.stroke();const last=relevant.at(-1);
-  if(last && swings.end.i>last.i){ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x(last.i-offset),y(last.value));ctx.lineTo(x(swings.end.i-offset),y(swings.end.value));ctx.stroke();ctx.setLineDash([])}
+  if(!next && last && swings.end.i>last.i){ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x(last.i-offset),y(last.value));ctx.lineTo(x(swings.end.i-offset),y(swings.end.value));ctx.stroke();ctx.setLineDash([])}
   ctx.fillStyle='#dfae62';ctx.font=chartFont();ctx.textAlign='center';
-  relevant.forEach((p,j)=>{if(p.i>=offset)ctx.fillText(String(j+1),x(p.i-offset),y(p.value)+(p.peak?-5:12))});
+  relevant.forEach((p,j)=>{if(p.i>=offset && p.i<end)ctx.fillText(String(j+1),x(p.i-offset),y(p.value)+(p.peak?-5:12))});
  }
  if(st.layers.labels && trendOptions().labels){
   ctx.font=chartFont();ctx.textAlign='center';let lastX=-Infinity,lastRangeX=-Infinity;

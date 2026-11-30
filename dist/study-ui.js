@@ -41,7 +41,7 @@ function calcStudy(bars){
   const live=forming&&signals[lastIndex]?.ready?signals[lastIndex]:null;
   const latest=live||signals.findLast((s,i)=>s.ready && (bars[i][6]===1 || (bars[i][6]===undefined && bars[i][0]+spans[st.bar]<=Date.now())));
   const freshness=live?'当前周期未收盘':'最近收盘';
-  $('studyState').textContent=latest?freshness+' · '+({'1':'绿色偏多','0':'灰色震荡','-1':'红色偏空'})[latest.env]+' · 波段 '+latest.wave.toFixed(1):'等待足够的历史 K 线';
+  $('studyState').textContent=latest?freshness+' · '+({'1':'绿色偏多','0':'灰色震荡','-1':'红色偏空'})[latest.env]+' · 波段 '+latest.wave.toFixed(1)+(waveStyle().warning && latest.warning?' · 突破预警中':''):'等待足够的历史 K 线';
 }
 function drawChannel(ctx,part,x,y,step){
  if(!st.layers.channel || !trendVisible())return;

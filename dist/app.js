@@ -75,7 +75,7 @@ paneCross(ctx,'chart',x,right,top,bottom,yy=>fmt(lo+(bottom-yy)/(bottom-top)*(hi
 // The market badge owns the final canvas layer, including when the crosshair meets it.
 if(showMarket){ctx.fillStyle=priceColor;ctx.fillRect(right,yy-9,axisWidth,18);
 ctx.fillStyle='#fff';ctx.fillText(fmt(market),right+5,yy+4,axisWidth-9);}
-if(hover>=0&&hover<rows.length){let r=rows[hover];$('tip').textContent=date(r[0])+' NZ　开 '+fmt(r[1])+'　高 '+fmt(r[2])+'　低 '+fmt(r[3])+'　收 '+fmt(r[4])+'　波段 '+part[hover].wave.toFixed(1);$('tip').hidden=false}else $('tip').hidden=true}
+if(hover>=0&&hover<rows.length){let r=rows[hover];$('tip').textContent=date(r[0])+' NZ　开 '+fmt(r[1])+'　高 '+fmt(r[2])+'　低 '+fmt(r[3])+'　收 '+fmt(r[4])+'　波段 '+part[hover].wave.toFixed(1)+(waveStyle().warning && part[hover].warning?'　突破预警':'');$('tip').hidden=false}else $('tip').hidden=true}
 async function api(endpoint,allowEmpty=false){let r=await fetch('https://www.okx.com/api/v5/market/'+endpoint,{signal:AbortSignal.timeout(10000),cache:'no-store'}),j=await r.json();if(j.code!=='0'||!Array.isArray(j.data)||(!allowEmpty&&!j.data.length))throw Error('行情不可用');return j.data}
 const loadingHistory=new Set();
 async function warmHistory(k,s,b){

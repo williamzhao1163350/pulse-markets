@@ -8,7 +8,7 @@ const waveGroups=[
  ['超买超卖',[['blocks','显示颜色',true],['high1','一级超买','#e56568'],['low1','一级超卖','#75b96d'],
   ['high2','二级反转超买','#eac646'],['low2','二级反转超卖','#eac646'],
   ['high3','三级反转超买','#5c76fa'],['low3','三级反转超卖','#5c76fa']]],
- ['波动预警',[['warning','显示波动预警区',true],['warningColor','预警区颜色','#818a94']]]
+ ['突破预警',[['warning','显示灰色突破预警区',true],['warningColor','预警区颜色','#818a94']]]
 ];
 const waveDefaults=Object.fromEntries(waveGroups.flatMap(([,items])=>items.map(([k,,v])=>[k,v])));
 let waveDraft=null;
@@ -53,6 +53,19 @@ function drawWave(part,width,x,right,step,ticks,range,offset){
  function line(x1,y1,x2,y2,color){
   ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
  }
+ // Fill each contiguous run once. Adjacent translucent bars would leave seams
+ // when zoomed out. Draw first so the grid, waveform and extremes stay legible.
+ if(o.warning){
+  ctx.fillStyle=o.warningColor+'88';
+  for(let first=0; first<part.length;){
+   if(!part[first].warning){first++;continue}
+   let end=first+1;
+   while(end<part.length && part[end].warning)end++;
+   const left=x(first)-step/2, last=x(end-1)+step/2;
+   ctx.fillRect(left,wy(40),last-left,wy(-40)-wy(40));
+   first=end;
+  }
+ }
  for(const t of ticks)line(x(t.i),0,x(t.i),h-22,chartInk.grid);
  for(let v=min;v<=max;v+=10){
   const y=mid-v*amp;
@@ -61,9 +74,6 @@ function drawWave(part,width,x,right,step,ticks,range,offset){
  }
  ctx.save();ctx.beginPath();ctx.rect(8,0,right-8,h);ctx.clip();
  part.forEach((s,i)=>{
-  if(o.warning && s.warning){
-   ctx.fillStyle=o.warningColor+'55';ctx.fillRect(x(i)-step/2,wy(40),step+.3,wy(-40)-wy(40));
-  }
   const level=Math.abs(s.wave);
   if(o.blocks && level>=40){
    const edge=s.wave>0?40:-40;

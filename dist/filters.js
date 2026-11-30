@@ -39,13 +39,53 @@ function btcSpotWaveSeries(bars) {
   });
 }
 
+// Compare short and long price ranges to their own trailing means. The box
+// is fixed on entry, so an expanding range cannot move the breakout level.
+function breakoutWarnings(bars) {
+  const baseline = 54, shortWindow = 11, longWindow = 26, confirmation = 4;
+  const widths = [[], []], sums = [0, 0];
+  let streak = 0, box = null;
+  function range(i, length) {
+    let high = -Infinity, low = Infinity;
+    for (let j = Math.max(0, i + 1 - length); j <= i; j++) {
+      high = Math.max(high, bars[j][2]);
+      low = Math.min(low, bars[j][3]);
+    }
+    return { high, low };
+  }
+  return bars.map((bar, i) => {
+    // Carry the last confirmed state through live updates of the forming bar.
+    if (bar[6] === 0) return Boolean(box);
+    const ratios = [shortWindow, longWindow].map((length, j) => {
+      const { high, low } = range(i, length);
+      const width = bar[4] > 0 ? (high - low) / bar[4] : 0;
+      const slot = i % baseline;
+      sums[j] += width - (widths[j][slot] ?? 0);
+      widths[j][slot] = width;
+      return sums[j] > 0 ? baseline * width / sums[j] : 1;
+    });
+    if (i < longWindow + baseline - 2) return false;
+    const compression = (2 * ratios[0] + ratios[1]) / 3;
+    streak = compression <= 0.66 ? streak + 1 : 0;
+    if (box) {
+      if (bar[4] > box.high || bar[4] < box.low) box = null;
+    } else if (streak === confirmation) {
+      const { high, low } = range(i, 5);
+      const padding = (high - low) * 0.075;
+      if (high > low) box = { high: high + padding, low: low - padding };
+    }
+    return Boolean(box);
+  });
+}
+
 // Inputs are chronological [timestamp, open, high, low, close, volume, confirmed].
 function pulseFilters(bars,profile={}) {
   const stepTrend=typeof trendStep==="function"?trendStep:require("./trend.js").trendStep;
   const lengths = [21, 55, 100, 200];
   const means = [], result = [];
-  let atr = 0, gain = 0, loss = 0, slowWave = 0, stage=0,vol60=0,compressed=false,lastTop, lastBottom;
+  let atr = 0, gain = 0, loss = 0, slowWave = 0, stage=0,lastTop, lastBottom;
   const spotWave = profile.spotRangeMomentum ? btcSpotWaveSeries(bars) : null;
+  const warnings = breakoutWarnings(bars);
   let previousWaveSource;
   for (let i = 0; i < bars.length; i++) {
     const [, , high, low, close] = bars[i];
@@ -97,14 +137,7 @@ function pulseFilters(bars,profile={}) {
         }
       }
     }
-    vol60=i?vol60+(tr-vol60)/60:tr;
-    if(i>=59 && vol60 && bars[i][6]!==0){
-      const window=bars.slice(i-27,i+1);
-      const width=Math.max(...window.map(r=>r[2]))-Math.min(...window.map(r=>r[3]));
-      if(width<2.4*vol60)compressed=true;
-      if(width>4*vol60)compressed=false;
-    }
-    const warning=compressed && bars[i][6]!==0;
+    const warning = warnings[i];
     result.push({trend,atr,warning,events,ema:[...means],hi:trend.cap,lo:trend.floor,env,wave,signal,top,bottom,divergence,ready:i>=199});
   }
   return result;
